@@ -3,10 +3,13 @@ import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Trash2 } from 'l
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComposeShot } from '@/lib/compose'
-import { selectLayout, useApp, type Sticker } from '@/store/useApp'
+import { PEN_SIZE } from '@/lib/pen'
+import { selectLayout, useApp, type PenStroke, type Sticker } from '@/store/useApp'
 import DecoratePreview from './DecoratePreview'
 import FilterPanel from './FilterPanel'
 import FramePanel from './FramePanel'
+import type { PenTool } from './PenLayer'
+import PenPanel from './PenPanel'
 import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
 import { SAMPLE_SHOTS, makeSticker, restack } from './stickers'
@@ -31,6 +34,32 @@ export default function DecorateScreen() {
   const removeSticker = useApp((s) => s.removeSticker)
   const addSticker = useApp((s) => s.addSticker)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [tab, setTab] = useState('frame')
+  const [penTool, setPenTool] = useState<PenTool>({ mode: 'pen', color: '#1d1d1f', size: PEN_SIZE.default })
+  // "모두 지우기" can be undone once: the cleared strokes wait here.
+  const [cleared, setCleared] = useState<PenStroke[] | null>(null)
+  const penActive = tab === 'pen'
+  const strokes = decor.pen ?? []
+
+  const onPenStroke = useCallback(
+    (stroke: PenStroke) => {
+      setCleared(null)
+      updateDecor({ pen: [...(useApp.getState().decor.pen ?? []), stroke] })
+    },
+    [updateDecor],
+  )
+  const undoPen = () => {
+    if (strokes.length) updateDecor({ pen: strokes.slice(0, -1) })
+    else if (cleared) {
+      updateDecor({ pen: cleared })
+      setCleared(null)
+    }
+  }
+  const clearPen = () => {
+    if (!strokes.length) return
+    setCleared(strokes)
+    updateDecor({ pen: [] })
+  }
 
   // Dev fallback: opened without photos, show the brand samples (store untouched).
   const shots = useMemo<(ComposeShot | null)[]>(
@@ -108,6 +137,9 @@ export default function DecorateScreen() {
             selectedId={selectedId}
             onSelect={setSelectedId}
             onChangeSticker={updateSticker as (id: string, patch: Partial<Sticker>) => void}
+            penActive={penActive}
+            penTool={penTool}
+            onPenStroke={onPenStroke}
           />
         </div>
         <div className="flex h-16 shrink-0 items-center justify-center gap-4 px-6">
@@ -131,13 +163,21 @@ export default function DecorateScreen() {
       </div>
 
       <aside className="flex shrink-0 flex-col lg:w-[360px]">
-        <Tabs defaultValue="frame" className="min-h-0 flex-1 gap-0">
+        <Tabs
+          value={tab}
+          onValueChange={(v) => {
+            setTab(v)
+            if (v === 'pen') setSelectedId(null)
+          }}
+          className="min-h-0 flex-1 gap-0"
+        >
           <div className="pb-5">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="frame">프레임</TabsTrigger>
               <TabsTrigger value="filter">필터</TabsTrigger>
               <TabsTrigger value="sticker">스티커</TabsTrigger>
               <TabsTrigger value="text">글자</TabsTrigger>
+              <TabsTrigger value="pen">펜</TabsTrigger>
             </TabsList>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-5">
@@ -152,6 +192,16 @@ export default function DecorateScreen() {
             </TabsContent>
             <TabsContent value="text">
               <TextPanel dateOn={decor.dateOn} text={decor.text} />
+            </TabsContent>
+            <TabsContent value="pen">
+              <PenPanel
+                tool={penTool}
+                onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
+                canUndo={strokes.length > 0 || cleared !== null}
+                canClear={strokes.length > 0}
+                onUndo={undoPen}
+                onClear={clearPen}
+              />
             </TabsContent>
           </div>
         </Tabs>
