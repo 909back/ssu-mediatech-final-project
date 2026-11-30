@@ -3,12 +3,13 @@ import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Camera } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApp } from '@/store/useApp'
+import { asset } from '@/lib/utils'
 
 const ILLUSTRATION_SIZE = 360
 const RETRY_MS = 2000
 
 const STEPS = [
-  { src: '/brand/guide/gesture-palm.png', alt: '손바닥을 편 다람쥐', text: '손바닥을 펴면 시작해요' },
+  { src: asset('/brand/guide/gesture-palm.png'), alt: '손바닥을 편 다람쥐', text: '손바닥을 펴면 시작해요' },
 ]
 
 /**

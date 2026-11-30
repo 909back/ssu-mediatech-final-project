@@ -13,6 +13,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useApp, type Screen } from '@/store/useApp'
 import { CircleHelp } from 'lucide-react'
+import { asset } from '@/lib/utils'
 
 /**
  * Fixed app frame for a 1280x800 laptop: slim header + full-height stage.
@@ -46,7 +47,7 @@ export default function AppShell({ screen, children }: { screen: Screen; childre
           aria-label="처음 화면으로"
           className="-mx-2 rounded-md px-2 py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
-          <img src="/brand/logo-horizontal.svg" alt="" width={1039} height={293} className="h-9 w-auto" />
+          <img src={asset('/brand/logo-horizontal.svg')} alt="" width={1039} height={293} className="h-9 w-auto" />
         </button>
         {screen !== 'start' && (
           <div className="flex items-center gap-3">

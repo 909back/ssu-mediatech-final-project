@@ -7,6 +7,7 @@ import { loadMl5 } from '@/lib/ml5'
 import { prefersReducedMotion } from '@/lib/motion'
 import { useApp } from '@/store/useApp'
 import StartError, { type StartErrorKind } from './StartError'
+import { asset } from '@/lib/utils'
 
 const CAMERA_ERRORS: Record<string, StartErrorKind> = { denied: 'denied', notfound: 'notfound', error: 'camera' }
 
@@ -91,7 +92,7 @@ export default function StartScreen() {
       <div className="relative h-[440px] lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:w-[52%]">
         <img
           ref={heroRef}
-          src="/brand/character.png"
+          src={asset('/brand/character.png')}
           alt="도토리를 안고 웃는 다람쥐"
           width={1013}
           height={1024}
@@ -100,7 +101,7 @@ export default function StartScreen() {
         />
         <img
           ref={stripRef}
-          src="/brand/sample-strip.png"
+          src={asset('/brand/sample-strip.png')}
           alt="도토리 네컷 예시 사진"
           width={260}
           height={1024}
@@ -114,7 +115,7 @@ export default function StartScreen() {
         className="flex flex-col px-4 py-8 lg:absolute lg:inset-y-0 lg:right-[7%] lg:w-[44%] lg:max-w-[520px] lg:justify-center lg:p-0"
       >
         <h1 data-enter className="m-0 max-w-none">
-          <img src="/brand/wordmark.svg" alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
+          <img src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
         </h1>
         <p data-enter className="mt-6 text-xl text-ink-2">
           웹캠으로 찍고, 꾸미고, 저장해요.

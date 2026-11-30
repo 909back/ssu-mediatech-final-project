@@ -38,6 +38,7 @@
 import { cellRects, type Layout } from '@/lib/layouts'
 import { applyColorFilter } from '@/lib/filters'
 import type { Decor, Shot, Sticker, ThemeId } from '@/store/useApp'
+import { asset } from '@/lib/utils'
 
 /* ------------------------------------------------------------------ types -- */
 
@@ -96,12 +97,12 @@ const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 
 function frameArtSrc(L: Layout, theme: string) {
   const size = `${L.width}x${L.height}`
   if (!FRAME_ART_THEMES.has(theme) || !(size in FRAME_ART_INSET)) return null
-  return { src: `/frames/${theme}-${size}.webp`, inset: FRAME_ART_INSET[size] }
+  return { src: asset(`/frames/${theme}-${size}.webp`), inset: FRAME_ART_INSET[size] }
 }
 
-const CHARACTER = '/brand/character.png'
-const FACE = '/brand/face.png'
-const WORDMARK = '/brand/wordmark.svg'
+const CHARACTER = asset('/brand/character.png')
+const FACE = asset('/brand/face.png')
+const WORDMARK = asset('/brand/wordmark.svg')
 const WORDMARK_RATIO = 687 / 195
 const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'
 
