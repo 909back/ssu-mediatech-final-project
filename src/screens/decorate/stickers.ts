@@ -1,16 +1,17 @@
 import type { Layout } from '@/lib/layouts'
 import type { Sticker } from '@/store/useApp'
+import { asset } from '@/lib/utils'
 
 export const BUILTIN_STICKERS = [
-  { src: '/brand/character.png', label: '도토리 캐릭터' },
-  { src: '/brand/face.png', label: '도토리 얼굴' },
+  { src: asset('/brand/character.png'), label: '도토리 캐릭터' },
+  { src: asset('/brand/face.png'), label: '도토리 얼굴' },
 ]
 
 export const SAMPLE_SHOTS = [
-  '/brand/sample-cheeks.jpg',
-  '/brand/sample-hug.jpg',
-  '/brand/sample-vsign.jpg',
-  '/brand/sample-wink.jpg',
+  asset('/brand/sample-cheeks.jpg'),
+  asset('/brand/sample-hug.jpg'),
+  asset('/brand/sample-vsign.jpg'),
+  asset('/brand/sample-wink.jpg'),
 ]
 
 /** A new sticker about a third of the frame wide, near the middle of the photos. */

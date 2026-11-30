@@ -3,14 +3,14 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LAYOUTS, cellRects, shotCount, type Layout, type LayoutId } from '@/lib/layouts'
-import { cn } from '@/lib/utils'
+import { cn, asset } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
 
 const SAMPLES = [
-  '/brand/sample-wink.jpg',
-  '/brand/sample-cheeks.jpg',
-  '/brand/sample-vsign.jpg',
-  '/brand/sample-hug.jpg',
+  asset('/brand/sample-wink.jpg'),
+  asset('/brand/sample-cheeks.jpg'),
+  asset('/brand/sample-vsign.jpg'),
+  asset('/brand/sample-hug.jpg'),
 ]
 
 /** Four choices: 2x4 appears twice, once with 4 shots (two identical strips) and once with 8. */
@@ -69,7 +69,7 @@ function FramePreview({ layout, eightShotMode, height, schematic = false }: Prev
       })}
       {!schematic && (
         <img
-          src="/brand/wordmark.svg"
+          src={asset('/brand/wordmark.svg')}
           alt=""
           width={687}
           height={195}
