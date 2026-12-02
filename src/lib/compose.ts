@@ -31,7 +31,8 @@
  * many GIF frames in a row is cheap.
  *
  * Draw order: background (bgImage > theme art image > procedural theme > frameColor), photos (cover-fit),
- * color filter per photo, footer (custom text, date, wordmark), stickers by z.
+ * color filter per photo, footer (custom text, date, wordmark), stickers by z,
+ * pen doodles (decor.pen, drawn with p5 in src/lib/pen.ts).
  * Footer text and the wordmark pick black or white per element for contrast
  * with whatever is under them.
  */
@@ -39,6 +40,7 @@ import { cellRects, type Layout } from '@/lib/layouts'
 import { applyColorFilter } from '@/lib/filters'
 import type { Decor, Shot, Sticker, ThemeId } from '@/store/useApp'
 import { asset } from '@/lib/utils'
+import { penLayerCanvas } from '@/lib/pen'
 
 /* ------------------------------------------------------------------ types -- */
 
@@ -612,6 +614,11 @@ export async function composeLayout(
 
   await drawFooter(ctx, layout, decor, scale, bg.sideInset, date)
   if (stickers && decor.stickers?.length) await drawStickers(ctx, decor.stickers)
+  const pen = penLayerCanvas(decor.pen, layout.width, layout.height, scale)
+  if (pen) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.drawImage(pen, 0, 0, canvas.width, canvas.height)
+  }
   return canvas
 }
 

@@ -48,6 +48,17 @@ export interface Sticker {
   z: number
 }
 
+/** One pen or eraser stroke on the decorate screen, drawn with p5 (src/lib/pen.ts). */
+export interface PenStroke {
+  mode: 'pen' | 'eraser'
+  /** CSS color (ignored by the eraser) */
+  color: string
+  /** line width in layout pixels */
+  size: number
+  /** flat [x0, y0, x1, y1, ...] in layout pixels */
+  points: number[]
+}
+
 export interface Decor {
   theme: ThemeId
   /** CSS color */
@@ -59,6 +70,8 @@ export interface Decor {
   dateOn: boolean
   text: string
   stickers: Sticker[]
+  /** pen doodles, oldest first; drawn above stickers. Optional so older Decor literals still type-check. */
+  pen?: PenStroke[]
 }
 
 export interface AppState {
@@ -121,6 +134,7 @@ const initialDecor = (): Decor => ({
   dateOn: true,
   text: '',
   stickers: [],
+  pen: [],
 })
 
 const emptyShots = (layoutId: LayoutId, eightShotMode: boolean): (Shot | null)[] =>

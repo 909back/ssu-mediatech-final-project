@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { composeLayout, type ComposeShot } from '@/lib/compose'
 import type { Layout } from '@/lib/layouts'
-import type { Decor, Sticker } from '@/store/useApp'
+import type { Decor, PenStroke, Sticker } from '@/store/useApp'
+import PenLayer, { type PenTool } from './PenLayer'
 import StickerItem from './StickerItem'
+
+const NO_STROKES: PenStroke[] = []
 
 interface Props {
   shots: (ComposeShot | null)[]
@@ -12,11 +15,16 @@ interface Props {
   selectedId: string | null
   onSelect: (id: string | null) => void
   onChangeSticker: (id: string, patch: Partial<Sticker>) => void
+  /** pen tab open: the pen layer takes the mouse and sticker handles hide */
+  penActive: boolean
+  penTool: PenTool
+  onPenStroke: (stroke: PenStroke) => void
 }
 
 /**
- * The composed frame (without stickers) on a canvas, with stickers as DOM
- * overlays on top so dragging never waits for a recompose.
+ * The composed frame (without stickers and pen) on a canvas, with stickers as
+ * DOM overlays on top so dragging never waits for a recompose, and the pen
+ * doodles on a p5 layer above the stickers (same order as the export).
  */
 export default function DecoratePreview({
   shots,
@@ -26,6 +34,9 @@ export default function DecoratePreview({
   selectedId,
   onSelect,
   onChangeSticker,
+  penActive,
+  penTool,
+  onPenStroke,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -106,7 +117,16 @@ export default function DecoratePreview({
             <StickerItem key={s.id} part="image" {...itemProps(s, i)} />
           ))}
         </div>
-        <div ref={overlayRef} className="absolute inset-0">
+        <PenLayer
+          strokes={decor.pen ?? NO_STROKES}
+          k={k}
+          width={displayW}
+          height={displayH}
+          active={penActive}
+          tool={penTool}
+          onCommit={onPenStroke}
+        />
+        <div ref={overlayRef} className="absolute inset-0" hidden={penActive}>
           {decor.stickers.map((s, i) => (
             <StickerItem key={s.id} part="control" {...itemProps(s, i)} />
           ))}
