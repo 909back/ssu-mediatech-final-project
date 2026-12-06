@@ -33,8 +33,10 @@ const penSketch: Sketch<PenProps> = (p, propsRef) => {
   let drawnK = 0
   let live: PenStroke | null = null
 
+  /** Mouse or stylus position over the canvas, for the brush preview (none for touch). */
+  let hover: { x: number; y: number } | null = null
+
   const canvasEl = () => (p as unknown as { canvas: HTMLCanvasElement }).canvas
-  const inside = () => p.mouseX >= 0 && p.mouseY >= 0 && p.mouseX <= p.width && p.mouseY <= p.height
 
   // Redraw every committed stroke (after commit, undo, resize). The layer is
   // created once and reused; it inherits the sketch's pixel density (calling
@@ -58,6 +60,12 @@ const penSketch: Sketch<PenProps> = (p, propsRef) => {
     const { width, height } = propsRef.current
     p.pixelDensity(dpr)
     p.createCanvas(Math.max(1, width), Math.max(1, height))
+    const c = canvasEl()
+    c.addEventListener('pointerdown', onDown)
+    c.addEventListener('pointermove', onMove)
+    c.addEventListener('pointerup', onEnd)
+    c.addEventListener('pointercancel', onEnd)
+    c.addEventListener('pointerleave', () => (hover = null))
   }
 
   p.draw = () => {
@@ -73,34 +81,40 @@ const penSketch: Sketch<PenProps> = (p, propsRef) => {
     if (layer) p.image(layer, 0, 0, width, height)
 
     // Brush size preview under the mouse.
-    if (active && inside()) {
+    if (active && hover) {
       p.noFill()
       p.strokeWeight(1.5)
       p.stroke(tool.mode === 'eraser' ? '#8b8d98' : tool.color)
-      p.circle(p.mouseX, p.mouseY, Math.max(4, tool.size * k))
+      p.circle(hover.x, hover.y, Math.max(4, tool.size * k))
     }
   }
 
-  p.mousePressed = (e?: object) => {
+  // Pointer events on the canvas: one path for mouse, touch and stylus (p5
+  // 1.11 does not call mousePressed on touchstart). Capture keeps the stroke's
+  // pointerup on this canvas even if the pointer leaves it, and pointercancel
+  // (e.g. the OS takes the touch) ends it too.
+  const onDown = (e: PointerEvent) => {
     const { active, tool, k } = propsRef.current
-    if (!active || !layer || !k || (e as MouseEvent | undefined)?.target !== canvasEl()) return
-    live = { ...tool, points: [p.mouseX / k, p.mouseY / k] }
+    if (!active || !layer || !k || e.button !== 0) return
+    canvasEl().setPointerCapture(e.pointerId)
+    live = { ...tool, points: [e.offsetX / k, e.offsetY / k] }
     drawStroke(layer, live, k)
   }
 
-  p.mouseDragged = () => {
+  const onMove = (e: PointerEvent) => {
+    hover = e.pointerType === 'touch' ? null : { x: e.offsetX, y: e.offsetY }
     const { k } = propsRef.current
     if (!live || !layer || !k) return
     const pts = live.points
-    const x = p.mouseX / k
-    const y = p.mouseY / k
+    const x = e.offsetX / k
+    const y = e.offsetY / k
     // Skip moves under one preview pixel: fewer points, same line.
     if (Math.hypot(x - pts[pts.length - 2], y - pts[pts.length - 1]) * k < 1) return
     pts.push(Math.round(x * 10) / 10, Math.round(y * 10) / 10)
     drawStroke(layer, live, k, pts.length - 2)
   }
 
-  p.mouseReleased = () => {
+  const onEnd = () => {
     if (!live) return
     const done = live
     live = null
@@ -112,7 +126,7 @@ export default function PenLayer(props: PenProps) {
   // Off the pen tab the layer only shows ink; clicks go through to the stickers.
   return (
     <div
-      className="absolute inset-0"
+      className={props.active ? 'absolute inset-0 touch-none' : 'absolute inset-0'}
       style={{ pointerEvents: props.active ? 'auto' : 'none', cursor: props.active ? 'crosshair' : undefined }}
       onPointerDown={(e) => props.active && e.stopPropagation()}
     >
