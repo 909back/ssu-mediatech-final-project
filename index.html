@@ -2,16 +2,52 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/jpeg" href="/brand/logo-character.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>도토리 네컷</title>
-    <meta name="description" content="웹캠으로 찍고, 꾸미고, 저장하는 도토리 네컷 사진 부스." />
+    <title>도토리 네컷 | 웹캠으로 찍는 네컷 사진 부스</title>
+    <meta name="description" content="웹캠으로 찍고, 꾸미고, 저장하는 도토리 네컷 사진 부스. 설치 없이 브라우저에서 바로 네컷 사진을 만들어 보세요." />
+    <meta name="theme-color" content="#7b481e" />
+    <meta name="robots" content="index, follow" />
+
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph / Twitter. Absolute URLs (og:url, canonical) are added at
+         build time by the seo plugin in vite.config.ts when SITE_URL is set. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta property="og:site_name" content="도토리 네컷" />
+    <meta property="og:title" content="도토리 네컷" />
+    <meta property="og:description" content="웹캠으로 찍고, 꾸미고, 저장하는 도토리 네컷 사진 부스." />
+    <meta property="og:image" content="%OG_IMAGE%" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="도토리 네컷 캐릭터와 네컷 사진 예시" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="도토리 네컷" />
+    <meta name="twitter:description" content="웹캠으로 찍고, 꾸미고, 저장하는 도토리 네컷 사진 부스." />
+    <meta name="twitter:image" content="%OG_IMAGE%" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "도토리 네컷",
+        "description": "웹캠으로 찍고, 꾸미고, 저장하는 도토리 네컷 사진 부스.",
+        "applicationCategory": "PhotographyApplication",
+        "operatingSystem": "Any",
+        "inLanguage": "ko",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" }
+      }
+    </script>
+
     <!-- ml5 is NOT loaded here on purpose. src/lib/ml5.ts injects the pinned
          script (ml5@1.3.1) on demand so the Start screen paints fast and
          a load failure can be shown as an error state. -->
     <link rel="preconnect" href="https://unpkg.com" crossorigin />
   </head>
   <body>
+    <noscript>도토리 네컷은 JavaScript가 필요해요. 브라우저 설정에서 JavaScript를 켜 주세요.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
