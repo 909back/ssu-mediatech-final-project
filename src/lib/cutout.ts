@@ -29,8 +29,14 @@ export interface CutoutResult {
   height: number
 }
 
+// HEIC only decodes where the browser supports it (Safari); elsewhere decoding fails
+// and the caller shows its "can't open" error. Some systems leave file.type empty.
+const EXTRA_IMAGE_TYPES = ['image/heic', 'image/heif']
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif|heic|heif)$/i
+
 export function isSupportedImage(file: File) {
-  return SUPPORTED_IMAGE_TYPES.includes(file.type)
+  if (!file.type) return IMAGE_EXT.test(file.name)
+  return SUPPORTED_IMAGE_TYPES.includes(file.type) || EXTRA_IMAGE_TYPES.includes(file.type)
 }
 
 async function decodeFile(file: File): Promise<HTMLImageElement> {

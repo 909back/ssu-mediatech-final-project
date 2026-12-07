@@ -137,6 +137,35 @@ const initialDecor = (): Decor => ({
   pen: [],
 })
 
+/**
+ * Fits stickers and pen strokes from one layout size to another (#18). Positions
+ * scale per axis so they keep their place in the frame; sizes scale uniformly by
+ * the smaller ratio so nothing is stretched. Each pen stroke moves as one piece
+ * around its own center, like a sticker.
+ */
+export function rescaleDecor(decor: Decor, from: Layout, to: Layout): Decor {
+  const sx = to.width / from.width
+  const sy = to.height / from.height
+  const s = Math.min(sx, sy)
+  if (sx === 1 && sy === 1) return decor
+  const stickers = decor.stickers.map((st) => ({ ...st, x: st.x * sx, y: st.y * sy, scale: st.scale * s }))
+  const pen = decor.pen?.map((stroke) => {
+    const p = stroke.points
+    let cx = 0
+    let cy = 0
+    for (let i = 0; i < p.length; i += 2) {
+      cx += p[i]
+      cy += p[i + 1]
+    }
+    const n = p.length / 2 || 1
+    cx /= n
+    cy /= n
+    const points = p.map((v, i) => (i % 2 ? cy * sy + (v - cy) * s : cx * sx + (v - cx) * s))
+    return { ...stroke, size: stroke.size * s, points }
+  })
+  return { ...decor, stickers, pen }
+}
+
 const emptyShots = (layoutId: LayoutId, eightShotMode: boolean): (Shot | null)[] =>
   Array<Shot | null>(shotCount(getLayout(layoutId), eightShotMode)).fill(null)
 
@@ -162,7 +191,12 @@ export const useApp = create<AppStore>()((set, get) => ({
   goTo: (screen) => set({ screen }),
   setCameraStatus: (cameraStatus) => set({ cameraStatus }),
 
-  setLayout: (layoutId) => set((s) => ({ layoutId, shots: emptyShots(layoutId, s.eightShotMode) })),
+  setLayout: (layoutId) =>
+    set((s) => ({
+      layoutId,
+      shots: emptyShots(layoutId, s.eightShotMode),
+      decor: rescaleDecor(s.decor, getLayout(s.layoutId), getLayout(layoutId)),
+    })),
   setEightShotMode: (eightShotMode) =>
     set((s) => ({ eightShotMode, shots: emptyShots(s.layoutId, eightShotMode) })),
 

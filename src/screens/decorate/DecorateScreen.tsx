@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComposeShot } from '@/lib/compose'
@@ -12,14 +13,14 @@ import type { PenTool } from './PenLayer'
 import PenPanel from './PenPanel'
 import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
-import { SAMPLE_SHOTS, makeSticker, restack } from './stickers'
+import { SAMPLE_SHOTS, clamp, makeSticker, restack } from './stickers'
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   return (
     target.isContentEditable ||
     ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-    target.getAttribute('role') === 'slider'
+    ['slider', 'tab'].includes(target.getAttribute('role') ?? '')
   )
 }
 
@@ -73,10 +74,12 @@ export default function DecorateScreen() {
   const selected = decor.stickers.find((s) => s.id === selectedId) ?? null
 
   const deleteSelected = useCallback(() => {
-    if (!selectedId) return
-    removeSticker(selectedId)
+    const st = useApp.getState().decor.stickers.find((s) => s.id === selectedId)
+    if (!st) return
+    removeSticker(st.id)
     setSelectedId(null)
-  }, [selectedId, removeSticker])
+    toast('스티커를 지웠어요', { action: { label: '되돌리기', onClick: () => addSticker(st) } })
+  }, [selectedId, removeSticker, addSticker])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -104,12 +107,13 @@ export default function DecorateScreen() {
       const m = moves[e.key]
       if (m) {
         e.preventDefault()
-        updateSticker(st.id, { x: st.x + m[0], y: st.y + m[1] })
+        // same bounds as dragging (StickerItem), so a sticker can't leave the frame (#16)
+        updateSticker(st.id, { x: clamp(st.x + m[0], 0, layout.width), y: clamp(st.y + m[1], 0, layout.height) })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, deleteSelected, updateSticker])
+  }, [selectedId, deleteSelected, updateSticker, layout])
 
   const onAddSticker = (src: string, natural: { width: number; height: number }) => {
     const sticker = makeSticker(src, natural, layout, decor.stickers)
@@ -187,7 +191,8 @@ export default function DecorateScreen() {
             <TabsContent value="filter">
               <FilterPanel firstShot={shots[0] ?? null} value={decor.colorFilter} />
             </TabsContent>
-            <TabsContent value="sticker">
+            {/* kept mounted so an upload in progress survives a tab switch */}
+            <TabsContent value="sticker" forceMount className="data-[state=inactive]:hidden">
               <StickerPanel onAdd={onAddSticker} />
             </TabsContent>
             <TabsContent value="text">
