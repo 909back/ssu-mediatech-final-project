@@ -41,6 +41,7 @@ import { createHoldTracker, isOpenPalm, type HandPrediction } from '@/lib/gestur
 import { cellAspect, cellRects } from '@/lib/layouts'
 import { prefersReducedMotion } from '@/lib/motion'
 import {
+  COUNTDOWN_OPTIONS,
   selectAllShotsTaken,
   selectLayout,
   selectNextEmptyIndex,
@@ -55,9 +56,9 @@ import { previewSketch, sketchCanvas, type FaceSample, type PreviewProps } from 
 import { useDetection } from './useDetection'
 import type p5 from 'p5'
 
-const COUNTDOWN = [3, 2, 1]
 const GESTURE_COOLDOWN_MS = 3000
-const PAUSE_AFTER_SHOT_MS = 700
+/** Between shots: long enough to read "포즈 바꿔요" and change pose before the next countdown. */
+const PAUSE_AFTER_SHOT_MS = 1500
 
 const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'none', label: '없음', Icon: Ban },
@@ -113,6 +114,8 @@ export default function ShootScreen() {
   const gestureEnabled = useApp((s) => s.gestureEnabled)
   const setFaceFilter = useApp((s) => s.setFaceFilter)
   const setGestureEnabled = useApp((s) => s.setGestureEnabled)
+  const countdownSec = useApp((s) => s.countdownSec)
+  const setCountdownSec = useApp((s) => s.setCountdownSec)
   const goTo = useApp((s) => s.goTo)
   const allTaken = useApp(selectAllShotsTaken)
   const nextIndex = useApp(selectNextEmptyIndex)
@@ -123,6 +126,12 @@ export default function ShootScreen() {
   // --- session state ---
   const [shooting, setShooting] = useState(false)
   const [count, setCount] = useState<number | null>(null)
+  /** 1-based number of the shot being counted down / just taken, for the on-preview label. */
+  const [shotNo, setShotNo] = useState<number | null>(null)
+  /** Between two shots of one session: "포즈 바꿔요". */
+  const [between, setBetween] = useState(false)
+  /** Text for the one screen-reader live region (stays mounted, only its text changes). */
+  const [announce, setAnnounce] = useState('')
   const [selectedCell, setSelectedCell] = useState<number | null>(null)
   const [confirmBack, setConfirmBack] = useState(false)
   const [handView, setHandView] = useState<HandView | null>(null)
@@ -210,10 +219,14 @@ export default function ShootScreen() {
     resetHold()
     try {
       for (;;) {
-        const index = selectNextEmptyIndex(useApp.getState())
+        const state = useApp.getState()
+        const index = selectNextEmptyIndex(state)
         if (index < 0) break
-        for (const n of COUNTDOWN) {
+        setBetween(false)
+        setShotNo(index + 1)
+        for (let n = state.countdownSec; n >= 1; n--) {
           setCount(n)
+          setAnnounce(String(n))
           await wait(1000)
           if (token.cancelled) return
         }
@@ -225,6 +238,10 @@ export default function ShootScreen() {
         const frames = clip.snapshot()
         useApp.getState().setShot(index, { image, clip: frames })
         flash()
+        const more = selectNextEmptyIndex(useApp.getState()) >= 0
+        setAnnounce(more ? `${index + 1}번째 컷 찍었어요. 포즈를 바꿔요.` : '다 찍었어요')
+        if (!more) break
+        setBetween(true)
         await wait(PAUSE_AFTER_SHOT_MS)
         if (token.cancelled) return
       }
@@ -235,6 +252,8 @@ export default function ShootScreen() {
       if (session.current === token) session.current = null
       setShooting(false)
       setCount(null)
+      setShotNo(null)
+      setBetween(false)
       resetHold()
       startCooldown()
     }
@@ -278,8 +297,13 @@ export default function ShootScreen() {
         resetHold()
         return
       }
-      const inReview = selectAllShotsTaken(useApp.getState())
-      // Open palm is the one "next" gesture: start shooting in ready, decorate in review.
+      // Review is for checking and retaking; a stray palm there must not skip to decorate.
+      // Leaving review is the "꾸미러 가기" button only.
+      if (selectAllShotsTaken(useApp.getState())) {
+        resetHold()
+        return
+      }
+      // Open palm starts shooting.
       const active = !!hand && isOpenPalm(hand)
       // A palm still up from the last trigger must come down before it counts again,
       // so one long hold can't start shooting and then also skip review.
@@ -295,10 +319,9 @@ export default function ShootScreen() {
       setHandView(at && { ...at, active, progress })
       if (!fired) return
       startCooldown()
-      if (inReview) goTo('decorate')
-      else runSession()
+      runSession()
     },
-    [hold, resetHold, startCooldown, goTo, runSession, videoEl],
+    [hold, resetHold, startCooldown, runSession, videoEl],
   )
 
   const onFace = useCallback((face: { keypoints: FaceSample['keypoints'] } | null) => {
@@ -322,7 +345,7 @@ export default function ShootScreen() {
     [setFaceFilter],
   )
 
-  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling
+  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken
   const { faceStatus, handStatus } = useDetection({
     videoRef: videoEl,
     fpsRef,
@@ -335,7 +358,7 @@ export default function ShootScreen() {
 
   // --- live gesture status on the preview (how-to lives on the guide page) ---
   let gestureStatus: string | null = null
-  if (cameraReady && !shooting && gestureEnabled && handStatus !== 'error') {
+  if (cameraReady && !shooting && !allTaken && gestureEnabled && handStatus !== 'error') {
     if (cooling) gestureStatus = '잠시만요'
     else if (handStatus === 'loading') gestureStatus = '손 인식 준비 중'
   }
@@ -411,19 +434,47 @@ export default function ShootScreen() {
 
           {/* Countdown */}
           {count !== null && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4" aria-hidden>
+              {shotNo !== null && (
+                <span className="rounded-full bg-paper px-4 py-1.5 text-lg font-bold text-ink tabular-nums shadow-(--shadow-card)">
+                  {shotNo} / {shots.length}
+                </span>
+              )}
               <motion.span
                 key={count}
                 className="grid size-52 place-items-center rounded-full bg-paper text-[8.5rem] leading-none font-extrabold text-ink tabular-nums shadow-(--shadow-card)"
                 initial={reduceMotion ? false : { scale: 1.35, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                aria-live="assertive"
               >
                 {count}
               </motion.span>
             </div>
           )}
+
+          {/* Between shots */}
+          {between && count === null && (
+            <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
+              <motion.div
+                className="flex flex-col items-center gap-1 rounded-(--radius-card) bg-paper px-8 py-5 text-center shadow-(--shadow-card)"
+                initial={reduceMotion ? false : { y: 12, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              >
+                <span className="text-3xl font-extrabold text-ink">포즈 바꿔요!</span>
+                {shotNo !== null && (
+                  <span className="text-lg font-semibold text-ink-2 tabular-nums">
+                    다음 {shotNo + 1} / {shots.length}
+                  </span>
+                )}
+              </motion.div>
+            </div>
+          )}
+
+          {/* Screen-reader announcements: always mounted, only the text changes. */}
+          <p className="sr-only" aria-live="assertive" aria-atomic>
+            {announce}
+          </p>
 
           {/* Shutter flash */}
           <div ref={flashRef} className="pointer-events-none absolute inset-0 bg-flash opacity-0" />
@@ -462,7 +513,27 @@ export default function ShootScreen() {
 
       {/* Right: frame + actions */}
       <aside className="flex shrink-0 flex-col gap-4 lg:w-[340px]">
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-between gap-3" onPointerUp={blurAfterPointer}>
+          <ToggleGroup
+            type="single"
+            value={String(countdownSec)}
+            onValueChange={(v) => v && setCountdownSec(Number(v) as typeof countdownSec)}
+            disabled={shooting}
+            aria-label="타이머"
+            spacing={1}
+            className="rounded-full bg-paper-2 p-1"
+          >
+            {COUNTDOWN_OPTIONS.map((sec) => (
+              <ToggleGroupItem
+                key={sec}
+                value={String(sec)}
+                aria-label={`${sec}초 타이머`}
+                className="h-8 rounded-full px-3 text-sm text-ink-2 tabular-nums hover:bg-paper-3 hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-paper"
+              >
+                {sec}초
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <span className="rounded-full bg-paper-2 px-3 py-1 text-sm font-semibold text-ink tabular-nums" aria-live="polite">
             {taken}/{shots.length}컷
           </span>
