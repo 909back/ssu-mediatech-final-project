@@ -82,9 +82,6 @@ export const THEMES: { id: ThemeId; label: string }[] = [
   { id: 'forest', label: '도토리 숲' },
   { id: 'campus', label: '숭실대 캠퍼스' },
   { id: 'autumn', label: '가을 낙엽' },
-  { id: 'winter', label: '겨울 눈' },
-  { id: 'spring', label: '벚꽃 봄' },
-  { id: 'party', label: '생일 파티' },
 ]
 
 /**
@@ -94,7 +91,7 @@ export const THEMES: { id: ThemeId; label: string }[] = [
  * the others are opaque backgrounds. Missing images fall back to the
  * procedural drawing.
  */
-const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['basic', 'forest', 'campus', 'retro', 'autumn', 'winter', 'spring', 'party'])
+const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['basic', 'forest', 'campus', 'retro', 'autumn'])
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
 
