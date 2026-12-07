@@ -41,7 +41,7 @@ export default function FilterPanel({ firstShot, value }: { firstShot: ComposeSh
               )}
             >
               <span
-                className={cn('block aspect-square w-full overflow-hidden rounded-md bg-paper-3', active && 'ring-[3px] ring-brand-9 ring-offset-2 ring-offset-brand-2')}
+                className={cn('block aspect-square w-full overflow-hidden rounded-md bg-paper-3', active && 'ring-[3px] ring-brand-7 ring-offset-2 ring-offset-brand-2')}
               >
                 {thumbs[f.id] && <img draggable={false} src={thumbs[f.id]} alt="" className="size-full object-cover" />}
               </span>
