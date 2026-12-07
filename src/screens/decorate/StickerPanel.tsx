@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Plus, Upload } from 'lucide-react'
+import { LoaderCircle, Plus, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
@@ -32,6 +32,7 @@ export default function StickerPanel({ onAdd }: Props) {
   const [tolerance, setTolerance] = useState(DEFAULT_TOLERANCE)
   const [result, setResult] = useState<CutoutResult | null>(null)
   const [busy, setBusy] = useState<false | 'open' | 'segment'>(false)
+  const [photo, setPhoto] = useState<string | null>(null) // original shown while segmenting
 
   useEffect(preloadSegmenter, [])
 
@@ -57,6 +58,8 @@ export default function StickerPanel({ onAdd }: Props) {
       setBusy(false)
       return
     }
+    const url = URL.createObjectURL(file)
+    setPhoto(url)
     setBusy('segment')
     try {
       prep = await segment(prep)
@@ -65,6 +68,8 @@ export default function StickerPanel({ onAdd }: Props) {
     }
     setPrepared(prep)
     setBusy(false)
+    setPhoto(null)
+    URL.revokeObjectURL(url)
   }
 
   const addBuiltin = async (src: string) => {
@@ -97,15 +102,35 @@ export default function StickerPanel({ onAdd }: Props) {
       </PanelSection>
 
       <PanelSection title="내 사진으로 만들기">
-        {!prepared ? (
+        {busy === 'segment' && photo ? (
+          <div className="flex flex-col gap-3" role="status">
+            <div className={`relative flex h-40 items-center justify-center overflow-hidden rounded-lg p-3 ring-1 ring-rule-2 ${checker}`}>
+              <img src={photo} alt="" className="max-h-full max-w-full animate-pulse object-contain opacity-60" />
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 top-0 h-1/3 animate-scan bg-linear-to-b from-transparent via-white/80 to-transparent"
+              />
+            </div>
+            <p className="flex items-center justify-center gap-2 text-sm text-ink-2">
+              <LoaderCircle aria-hidden className="size-4 animate-spin" />
+              배경 지우는 중…
+            </p>
+          </div>
+        ) : !prepared ? (
           <Button variant="outline" className="w-full" disabled={!!busy} onClick={() => fileRef.current?.click()}>
             <Upload />
-            {busy === 'open' ? '여는 중' : busy === 'segment' ? '배경 지우는 중…' : '이미지 올리기'}
+            {busy === 'open' ? '여는 중' : '이미지 올리기'}
           </Button>
         ) : (
           <div className="flex flex-col gap-4">
             <div className={`flex h-40 items-center justify-center rounded-lg p-3 ring-1 ring-rule-2 ${checker}`}>
-              {result && <img src={result.src} alt="배경을 지운 스티커" className="max-h-full max-w-full object-contain" />}
+              {result && (
+                <img
+                  src={result.src}
+                  alt="배경을 지운 스티커"
+                  className="max-h-full max-w-full animate-in object-contain duration-300 fade-in zoom-in-95"
+                />
+              )}
             </div>
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-sm">
