@@ -444,37 +444,38 @@ export default function ShootScreen() {
 
           {/* Countdown */}
           {count !== null && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4" aria-hidden>
-              {shotNo !== null && (
-                <span className="rounded-full bg-brand-3 px-4 py-1.5 text-lg font-bold text-brand-10 tabular-nums shadow-(--shadow-card)">
-                  {shotNo} / {shots.length}
-                </span>
-              )}
+            // Top edge, small: people must still see themselves to pose.
+            <div className="pointer-events-none absolute inset-x-0 top-4 flex items-center justify-center gap-3 lg:top-6" aria-hidden>
               <motion.span
                 key={count}
-                className="grid size-52 place-items-center rounded-full border-[6px] border-brand-6 bg-brand-3 text-[8.5rem] leading-none font-extrabold text-brand-10 tabular-nums shadow-(--shadow-card)"
+                className="grid size-24 place-items-center rounded-full border-[5px] border-brand-6 bg-brand-3 text-6xl leading-none font-extrabold text-brand-10 tabular-nums shadow-(--shadow-card) lg:size-28 lg:text-7xl"
                 initial={reduceMotion ? false : { scale: 0.6, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={reduceMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 420, damping: 18 }}
               >
                 {count}
               </motion.span>
+              {shotNo !== null && (
+                <span className="rounded-full bg-brand-3 px-4 py-1.5 text-lg font-bold text-brand-10 tabular-nums shadow-(--shadow-card)">
+                  {shotNo} / {shots.length}
+                </span>
+              )}
             </div>
           )}
 
           {/* Between shots */}
           {between && count === null && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
+            <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center lg:top-6" aria-hidden>
               <motion.div
-                className="flex flex-col items-center gap-1 rounded-(--radius-card) bg-brand-2 px-8 pt-4 pb-5 text-center shadow-(--shadow-card)"
-                initial={reduceMotion ? false : { y: 16, scale: 0.9, opacity: 0 }}
+                className="flex items-center gap-3 rounded-full bg-brand-2 py-2 pr-6 pl-2 shadow-(--shadow-card)"
+                initial={reduceMotion ? false : { y: -16, scale: 0.9, opacity: 0 }}
                 animate={{ y: 0, scale: 1, opacity: 1 }}
                 transition={reduceMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 22 }}
               >
-                <img src={asset('/brand/face.webp')} alt="" width={96} height={77} draggable={false} className="mb-1 h-16 w-auto select-none" />
-                <span className="text-3xl font-extrabold text-brand-12">포즈 바꿔요!</span>
+                <img src={asset('/brand/face.webp')} alt="" width={60} height={48} draggable={false} className="h-10 w-auto select-none" />
+                <span className="text-2xl font-extrabold text-brand-12">포즈 바꿔요!</span>
                 {shotNo !== null && (
-                  <span className="text-lg font-semibold text-ink-2 tabular-nums">
+                  <span className="text-base font-semibold text-brand-11 tabular-nums">
                     다음 {shotNo + 1} / {shots.length}
                   </span>
                 )}
