@@ -54,7 +54,7 @@ Exported types: `Screen`, `CameraStatus`, `LayoutId`, `FaceFilter`, `ThemeId`, `
   layoutId: '1x4',            // '1x4'|'2x3'|'2x4'
   eightShotMode: false,       // 2x4 only
   shots: [null, null, null, null], // (Shot|null)[], length = shotCount(layout, eightShotMode)
-  faceFilter: 'none',         // 'none'|'dog'|'glasses'|'blush'
+  faceFilter: 'none',         // 'none'|'dog'|'glasses'|'sunglasses'|'blush'|'sheep'|'squirrel'
   gestureEnabled: true,
   decor: {
     theme: 'basic',           // 'basic'|'forest'|'campus'|'retro'
