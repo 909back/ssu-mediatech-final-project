@@ -19,6 +19,7 @@
   - 색 필터 4종
   - 스티커: 기본 스티커 6종, 내 이미지를 올리면 배경을 자동으로 지운 스티커
   - 날짜와 문구
+  - 펜 낙서: 색 8가지, 굵기, 지우개(펜 자국만 지움), 되돌리기
 - **저장:** PNG, 움직이는 GIF(가로 400px, 10fps, 3초), 영상 WebM(30fps, 약 6초).
 
 ## 화면 흐름
@@ -50,7 +51,7 @@ npm run preview  # 빌드 결과 미리 보기
 
 - Vite, React 19, TypeScript
 - Tailwind CSS v4, shadcn/ui(Radix), Radix Colors 팔레트(포인트 색 #7B481E)
-- p5.js 1.x 인스턴스 모드: 카메라 미리보기와 촬영
+- p5.js 1.x 인스턴스 모드: 카메라 미리보기와 촬영, 펜 낙서
 - ml5.js 1.x: handPose(손 제스처), faceMesh(얼굴 필터)
 - zustand(상태), motion(애니메이션), gifenc(GIF), MediaRecorder(WebM)
 - 글꼴: Pretendard Variable(앱에 포함)
@@ -67,6 +68,7 @@ src/
     compose.ts   최종 사진 합성(프레임, 테마, 필터, 스티커, 글자)
     cutout.ts    스티커 배경 자동 제거
     filters.ts   색 필터
+    pen.ts       펜 낙서 그리기(p5.js)
     export.ts    PNG, GIF, WebM 저장
   store/useApp.ts  앱 전체 상태
   components/    공용 UI(shadcn 컴포넌트, 헤더와 단계 표시)
