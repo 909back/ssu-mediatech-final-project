@@ -136,6 +136,52 @@ export function isOpenPalm(hand: HandPrediction): boolean {
   )
 }
 
+/* ------------------------------------------------- whose hand, how still -- */
+
+/** Palm centre: wrist and the four knuckles. */
+function palmCentre(hand: HandPrediction): Keypoint {
+  const pts = [WRIST, 5, 9, 13, 17].map((i) => hand.keypoints[i])
+  return { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length }
+}
+
+/**
+ * The hand belongs to someone at the booth, not a person walking past behind:
+ * its palm (wrist to middle knuckle) is at least `minShare` of the frame width.
+ */
+export function isNearHand(hand: HandPrediction, frameWidth: number, minShare = 0.05): boolean {
+  if (!hand?.keypoints || hand.keypoints.length < 21 || frameWidth <= 0) return false
+  return palmSize(hand) >= frameWidth * minShare
+}
+
+export interface SteadyTracker {
+  /** False while the hand is moving (waving); call once per detection. */
+  update(hand: HandPrediction | null): boolean
+  reset(): void
+}
+
+/**
+ * A waving hand is not a held palm. Between two detections the palm centre may
+ * move at most `maxMove` x palm size (rotation-free, works at any distance).
+ */
+export function createSteadyTracker(maxMove = 0.35): SteadyTracker {
+  let last: Keypoint | null = null
+  return {
+    update(hand) {
+      if (!hand?.keypoints || hand.keypoints.length < 21) {
+        last = null
+        return false
+      }
+      const c = palmCentre(hand)
+      const moved = last ? dist(c, last) : 0
+      last = c
+      return moved <= palmSize(hand) * maxMove
+    },
+    reset() {
+      last = null
+    },
+  }
+}
+
 /* --------------------------------------------------------- hold timer -- */
 
 export interface HoldTracker {

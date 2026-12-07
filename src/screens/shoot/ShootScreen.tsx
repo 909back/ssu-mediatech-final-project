@@ -37,7 +37,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCamera } from '@/hooks/useCamera'
 import type { FaceFilterId } from '@/lib/face'
-import { createHoldTracker, isOpenPalm, type HandPrediction } from '@/lib/gesture'
+import { createHoldTracker, createSteadyTracker, isNearHand, isOpenPalm, type HandPrediction } from '@/lib/gesture'
 import { cellAspect, cellRects } from '@/lib/layouts'
 import { prefersReducedMotion } from '@/lib/motion'
 import {
@@ -187,11 +187,13 @@ export default function ShootScreen() {
 
   // --- gesture hold + cooldown ---
   const hold = useMemo(() => createHoldTracker(1000), [])
+  const steady = useMemo(() => createSteadyTracker(), [])
   const cooldownTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const resetHold = useCallback(() => {
     hold.reset()
+    steady.reset()
     setHandView(null)
-  }, [hold])
+  }, [hold, steady])
   /** Ignore gestures for GESTURE_COOLDOWN_MS (shows "잠시만요"). */
   const startCooldown = useCallback(() => {
     cooldownUntil.current = performance.now() + GESTURE_COOLDOWN_MS
@@ -304,8 +306,13 @@ export default function ShootScreen() {
         resetHold()
         return
       }
+      // Only a near hand counts (not someone walking past behind), and only while held still (not waving).
+      const near = !!hand && isNearHand(hand, videoEl.current?.videoWidth ?? 0)
+      const still = steady.update(near ? hand : null)
+      // Waving: start the hold over (the hold timer's short grace must not bridge the stops at each turn).
+      if (near && !still) hold.reset()
       // Open palm starts shooting.
-      const active = !!hand && isOpenPalm(hand)
+      const active = near && still && isOpenPalm(hand)
       // A palm still up from the last trigger must come down before it counts again,
       // so one long hold can't start shooting and then also skip review.
       if (!gestureArmed.current) {
@@ -316,13 +323,13 @@ export default function ShootScreen() {
         gestureArmed.current = true
       }
       const { progress, fired } = hold.update(active, now)
-      const at = hand && !fired ? handInPreview(hand, videoEl.current, previewRef.current) : null
+      const at = near && hand && !fired ? handInPreview(hand, videoEl.current, previewRef.current) : null
       setHandView(at && { ...at, active, progress })
       if (!fired) return
       startCooldown()
       runSession()
     },
-    [hold, resetHold, startCooldown, runSession, videoEl],
+    [hold, steady, resetHold, startCooldown, runSession, videoEl],
   )
 
   const onFace = useCallback((face: { keypoints: FaceSample['keypoints'] } | null) => {
