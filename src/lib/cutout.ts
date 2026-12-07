@@ -8,9 +8,9 @@
  *   fileToDataURL(file, maxSize)        downscaled dataURL (used for frame background images)
  *
  * With a mask (segment() succeeded): alpha comes from the RMBG-1.4 matte, run in
- * the browser through transformers.js. The model (~44 MB, quantized) is fetched
- * from the Hugging Face hub on first use and cached by the browser; the library
- * itself is code-split and only loaded then. tolerance shifts the matte cutoff.
+ * a Web Worker (src/lib/cutout.worker.ts: WebGPU fp16 ~88 MB, or wasm q8 ~44 MB).
+ * The model is fetched from the Hugging Face hub (preloadSegmenter() when the
+ * sticker panel opens) and cached by the browser. tolerance shifts the matte cutoff.
  *
  * Without a mask (model failed to load, offline): collect the dominant colors
  * along the image border, then flood fill from every border pixel through
@@ -23,8 +23,6 @@
 export const SUPPORTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 export const CUTOUT_MAX_SIZE = 800
 export const DEFAULT_TOLERANCE = 40
-
-export const CUTOUT_MODEL = 'briaai/RMBG-1.4'
 
 export interface PreparedCutout {
   data: ImageData
@@ -78,51 +76,44 @@ export async function prepareCutout(file: File, maxSize = CUTOUT_MAX_SIZE): Prom
   return { data: ctx.getImageData(0, 0, canvas.width, canvas.height), width: canvas.width, height: canvas.height }
 }
 
-type Transformers = typeof import('@huggingface/transformers')
+let worker: Worker | null = null
+let nextId = 0
+const pending = new Map<number, { resolve: (m: Uint8ClampedArray) => void; reject: (e: Error) => void }>()
 
-let segmenter: Promise<(img: InstanceType<Transformers['RawImage']>) => Promise<Uint8ClampedArray>> | null = null
-
-// RMBG-1.4 has no transformers.js pipeline; this is the model card's recipe.
-function loadSegmenter() {
-  segmenter ??= import('@huggingface/transformers')
-    .then(async ({ AutoModel, AutoProcessor, RawImage }) => {
-      const [model, processor] = await Promise.all([
-        AutoModel.from_pretrained(CUTOUT_MODEL, { config: { model_type: 'custom' } as never, dtype: 'q8' }),
-        AutoProcessor.from_pretrained(CUTOUT_MODEL, {
-          config: {
-            do_normalize: true,
-            do_pad: false,
-            do_rescale: true,
-            do_resize: true,
-            image_mean: [0.5, 0.5, 0.5],
-            image_std: [1, 1, 1],
-            feature_extractor_type: 'ImageFeatureExtractor',
-            resample: 2,
-            rescale_factor: 1 / 255,
-            size: { width: 1024, height: 1024 },
-          },
-        } as never),
-      ])
-      return async (img: InstanceType<typeof RawImage>) => {
-        const { pixel_values } = await processor(img)
-        const { output } = await model({ input: pixel_values })
-        const matte = await RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(img.width, img.height)
-        return matte.data as Uint8ClampedArray
-      }
-    })
-    .catch((e) => {
-      segmenter = null // allow a retry on the next upload
-      throw e
-    })
-  return segmenter
+function getWorker() {
+  if (worker) return worker
+  const w = new Worker(new URL('./cutout.worker.ts', import.meta.url), { type: 'module' })
+  w.onmessage = (e: MessageEvent<{ type: 'mask' | 'error'; id?: number; buffer?: ArrayBuffer; message?: string }>) => {
+    const { type, id, buffer, message } = e.data
+    const p = id === undefined ? undefined : pending.get(id)
+    if (!p) return // prefetch errors: the next segment() retries the load
+    pending.delete(id!)
+    if (type === 'mask') p.resolve(new Uint8ClampedArray(buffer!))
+    else p.reject(new Error(message))
+  }
+  w.onerror = () => {
+    for (const p of pending.values()) p.reject(new Error('cutout worker failed'))
+    pending.clear()
+    w.terminate()
+    worker = null
+  }
+  return (worker = w)
 }
 
-/** Runs the matting model and stores its mask on `prepared`. Rejects if the model can't load. */
-export async function segment(prepared: PreparedCutout): Promise<PreparedCutout> {
-  const [run, { RawImage }] = await Promise.all([loadSegmenter(), import('@huggingface/transformers')])
+/** Starts downloading the model in the background, so the first segment() is fast. */
+export function preloadSegmenter() {
+  getWorker().postMessage({ type: 'load' })
+}
+
+/** Runs the matting model (in a worker) and stores its mask on `prepared`. Rejects if the model can't load. */
+export function segment(prepared: PreparedCutout): Promise<PreparedCutout> {
   const { data, width, height } = prepared
-  const rgb = new RawImage(data.data, width, height, 4).rgb()
-  return { ...prepared, mask: await run(rgb) }
+  const buffer = data.data.slice().buffer
+  const id = nextId++
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve: (mask) => resolve({ ...prepared, mask }), reject })
+    getWorker().postMessage({ type: 'segment', id, width, height, buffer }, [buffer])
+  })
 }
 
 /** Up to 4 dominant border colors (quantized buckets, averaged). */
