@@ -102,8 +102,8 @@ function frameArtSrc(L: Layout, theme: string) {
   return { src: asset(`/frames/${theme}-${size}.webp`), inset: FRAME_ART_INSET[size] }
 }
 
-const CHARACTER = asset('/brand/character.png')
-const FACE = asset('/brand/face.png')
+const CHARACTER = asset('/brand/character.webp')
+const FACE = asset('/brand/face.webp')
 const WORDMARK = asset('/brand/wordmark.svg')
 const WORDMARK_RATIO = 687 / 195
 const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'

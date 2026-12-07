@@ -92,7 +92,7 @@ export default function StartScreen() {
       <div className="relative h-[440px] lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:w-[52%]">
         <img
           ref={heroRef}
-          src={asset('/brand/character.png')}
+          src={asset('/brand/character.webp')}
           alt="도토리를 안고 웃는 다람쥐"
           width={1013}
           height={1024}
@@ -101,7 +101,7 @@ export default function StartScreen() {
         />
         <img
           ref={stripRef}
-          src={asset('/brand/sample-strip.png')}
+          src={asset('/brand/sample-strip.webp')}
           alt="도토리 네컷 예시 사진"
           width={260}
           height={1024}

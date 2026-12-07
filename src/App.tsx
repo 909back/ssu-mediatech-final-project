@@ -26,7 +26,7 @@ if (import.meta.env.DEV) {
   const params = new URLSearchParams(window.location.search)
   const screen = params.get('screen') as Screen | null
   if (screen && (screen === 'guide' || (SCREENS as readonly string[]).includes(screen))) {
-    const samples = [asset('/brand/sample-wink.jpg'), asset('/brand/sample-cheeks.jpg'), asset('/brand/sample-vsign.jpg'), asset('/brand/sample-hug.jpg')]
+    const samples = [asset('/brand/sample-wink.webp'), asset('/brand/sample-cheeks.webp'), asset('/brand/sample-vsign.webp'), asset('/brand/sample-hug.webp')]
     const store = useApp.getState()
     const layout = params.get('layout')
     if (layout === '1x4' || layout === '2x3' || layout === '2x4') store.setLayout(layout)

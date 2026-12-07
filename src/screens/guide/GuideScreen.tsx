@@ -9,7 +9,7 @@ const ILLUSTRATION_SIZE = 360
 const RETRY_MS = 2000
 
 const STEPS = [
-  { src: asset('/brand/guide/gesture-palm.png'), alt: '손바닥을 편 다람쥐', text: '손바닥을 펴면 시작해요' },
+  { src: asset('/brand/guide/gesture-palm.webp'), alt: '손바닥을 편 다람쥐', text: '손바닥을 펴면 시작해요' },
 ]
 
 /**

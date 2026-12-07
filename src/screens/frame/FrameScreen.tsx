@@ -7,10 +7,10 @@ import { cn, asset } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
 
 const SAMPLES = [
-  asset('/brand/sample-wink.jpg'),
-  asset('/brand/sample-cheeks.jpg'),
-  asset('/brand/sample-vsign.jpg'),
-  asset('/brand/sample-hug.jpg'),
+  asset('/brand/sample-wink.webp'),
+  asset('/brand/sample-cheeks.webp'),
+  asset('/brand/sample-vsign.webp'),
+  asset('/brand/sample-hug.webp'),
 ]
 
 /** Four choices: 2x4 appears twice, once with 4 shots (two identical strips) and once with 8. */
