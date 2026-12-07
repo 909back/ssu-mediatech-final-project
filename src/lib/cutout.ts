@@ -36,6 +36,8 @@ export interface CutoutResult {
   src: string
   width: number
   height: number
+  /** Everything was removed: src is the fully transparent frame, don't add it. */
+  empty?: boolean
 }
 
 export function isSupportedImage(file: File) {
@@ -242,7 +244,8 @@ export function cutout(prepared: PreparedCutout, tolerance: number): CutoutResul
       }
     }
   }
-  if (maxX < 0) {
+  const empty = maxX < 0
+  if (empty) {
     // everything removed: keep the full frame so the user can lower the tolerance
     minX = 0
     minY = 0
@@ -260,5 +263,5 @@ export function cutout(prepared: PreparedCutout, tolerance: number): CutoutResul
   c.width = cw
   c.height = ch
   c.getContext('2d')!.drawImage(full, minX, minY, cw, ch, 0, 0, cw, ch)
-  return { src: c.toDataURL('image/png'), width: cw, height: ch }
+  return { src: c.toDataURL('image/png'), width: cw, height: ch, empty }
 }

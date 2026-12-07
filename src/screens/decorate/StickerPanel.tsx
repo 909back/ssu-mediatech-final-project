@@ -132,6 +132,11 @@ export default function StickerPanel({ onAdd }: Props) {
                 />
               )}
             </div>
+            {result?.empty && (
+              <p className="text-sm text-ink-2" role="status">
+                배경과 함께 전부 지워졌어요. 강도를 낮춰 보세요.
+              </p>
+            )}
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-sm">
                 <label htmlFor="cutout-tolerance" className="text-ink-2">
@@ -153,9 +158,9 @@ export default function StickerPanel({ onAdd }: Props) {
               <Button
                 variant="secondary"
                 className="flex-1"
-                disabled={!result}
+                disabled={!result || result.empty}
                 onClick={() => {
-                  if (!result) return
+                  if (!result || result.empty) return
                   onAdd(result.src, result)
                   clearUpload()
                 }}
