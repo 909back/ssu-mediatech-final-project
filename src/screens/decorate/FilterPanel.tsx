@@ -43,7 +43,7 @@ export default function FilterPanel({ firstShot, value }: { firstShot: ComposeSh
               <span
                 className={cn('block aspect-square w-full overflow-hidden rounded-md bg-paper-3', active && 'ring-2 ring-foreground')}
               >
-                {thumbs[f.id] && <img src={thumbs[f.id]} alt="" className="size-full object-cover" />}
+                {thumbs[f.id] && <img draggable={false} src={thumbs[f.id]} alt="" className="size-full object-cover" />}
               </span>
               {f.label}
             </button>

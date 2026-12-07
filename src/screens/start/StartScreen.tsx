@@ -115,7 +115,7 @@ export default function StartScreen() {
         className="flex flex-col px-4 py-8 lg:absolute lg:inset-y-0 lg:right-[7%] lg:w-[44%] lg:max-w-[520px] lg:justify-center lg:p-0"
       >
         <h1 data-enter className="m-0 max-w-none">
-          <img src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
+          <img draggable={false} src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
         </h1>
         <p data-enter className="mt-6 text-xl text-ink-2">
           웹캠으로 찍고, 꾸미고, 저장해요.

@@ -99,7 +99,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
                     active && 'ring-2 ring-foreground',
                   )}
                 >
-                  {thumbs[t.id] && <img src={thumbs[t.id]} alt="" className="h-full w-auto object-contain" />}
+                  {thumbs[t.id] && <img draggable={false} src={thumbs[t.id]} alt="" className="h-full w-auto object-contain" />}
                 </span>
                 <span className="leading-tight">{t.label}</span>
               </button>
@@ -111,7 +111,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
       <PanelSection title="배경 사진">
         <div className="flex items-center gap-3">
           {decor.bgImage && (
-            <img src={decor.bgImage} alt="배경 사진" className="size-12 rounded-md object-cover ring-1 ring-rule-2" />
+            <img draggable={false} src={decor.bgImage} alt="배경 사진" className="size-12 rounded-md object-cover ring-1 ring-rule-2" />
           )}
           <Button variant="outline" onClick={() => fileRef.current?.click()}>
             <ImagePlus />

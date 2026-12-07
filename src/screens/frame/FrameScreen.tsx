@@ -75,6 +75,7 @@ function FramePreview({ layout, eightShotMode, height, schematic = false }: Prev
           height={195}
           className="absolute left-1/2 h-auto w-[30%] -translate-x-1/2"
           style={{ bottom: `${((layout.footer * 0.3) / layout.height) * 100}%` }}
+          draggable={false}
         />
       )}
     </div>
