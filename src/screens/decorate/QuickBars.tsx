@@ -64,7 +64,7 @@ export function PenQuickBar({
             <span
               className={cn(
                 'size-5 rounded-full border border-rule-2',
-                on && 'ring-2 ring-brand-7 ring-offset-2 ring-offset-card',
+                on && 'ring-2 ring-brand-8 ring-offset-2 ring-offset-card',
               )}
               style={{ backgroundColor: c.value }}
             />
