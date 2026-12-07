@@ -49,7 +49,7 @@ export default function PenPanel({ tool, onTool, canUndo, canClear, onUndo, onCl
       </PanelSection>
 
       <PanelSection title="색상">
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-3 p-1.5">
           {PEN_COLORS.map((c) => (
             <button
               key={c.value}

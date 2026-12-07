@@ -41,7 +41,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
   return (
     <div className="flex flex-col gap-6">
       <PanelSection title="색상">
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-3 p-1.5">
           {FRAME_COLORS.map((c) => (
             <button
               key={c.value}

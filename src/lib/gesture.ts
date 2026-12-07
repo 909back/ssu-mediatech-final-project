@@ -56,11 +56,12 @@ export function loadHandPose(): Promise<Ml5Detector<HandPrediction>> {
 // Keypoint order of the MediaPipe hand model used by ml5.
 const WRIST = 0
 const FINGERS = {
-  index: { pip: 6, tip: 8 },
-  middle: { pip: 10, tip: 12 },
-  ring: { pip: 14, tip: 16 },
-  pinky: { pip: 18, tip: 20 },
+  index: { mcp: 5, pip: 6, tip: 8 },
+  middle: { mcp: 9, pip: 10, tip: 12 },
+  ring: { mcp: 13, pip: 14, tip: 16 },
+  pinky: { mcp: 17, pip: 18, tip: 20 },
 }
+const THUMB = { ip: 3, tip: 4 }
 type Finger = keyof typeof FINGERS
 
 const dist = (a: Keypoint, b: Keypoint) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -102,10 +103,37 @@ export function isVSign(hand: HandPrediction): boolean {
   )
 }
 
-/** Open palm: all four fingers straight. */
+/**
+ * Fully straight finger, stricter than isFingerExtended:
+ *   - no bend at the middle joint: knuckle -> tip is almost the sum of its two parts
+ *   - not folded at the knuckle: the tip reaches well past the knuckle, seen from the wrist
+ * A half-curled finger or one folded down at the knuckle passes the loose test but not this one.
+ */
+function isFingerStraight(hand: HandPrediction, finger: Finger): boolean {
+  const k = hand.keypoints
+  const { mcp, pip, tip } = FINGERS[finger]
+  const straight = dist(k[mcp], k[tip]) > (dist(k[mcp], k[pip]) + dist(k[pip], k[tip])) * 0.9
+  const reaches = dist(k[tip], k[WRIST]) > dist(k[mcp], k[WRIST]) * 1.4
+  return straight && reaches
+}
+
+/** Thumb held out: its tip is farther from the pinky knuckle than its own joint (not tucked over the palm). */
+function isThumbOpen(hand: HandPrediction): boolean {
+  const k = hand.keypoints
+  const pinkyBase = k[FINGERS.pinky.mcp]
+  return dist(k[THUMB.tip], pinkyBase) > dist(k[THUMB.ip], pinkyBase)
+}
+
+/**
+ * Open palm: all four fingers fully straight and the thumb out.
+ * Three fingers up (pinky held down by the thumb, or ring half bent) does not count.
+ */
 export function isOpenPalm(hand: HandPrediction): boolean {
   if (!hand?.keypoints || hand.keypoints.length < 21) return false
-  return (Object.keys(FINGERS) as Finger[]).every((f) => isFingerExtended(hand, f))
+  return (
+    (Object.keys(FINGERS) as Finger[]).every((f) => isFingerExtended(hand, f) && isFingerStraight(hand, f)) &&
+    isThumbOpen(hand)
+  )
 }
 
 /* --------------------------------------------------------- hold timer -- */
