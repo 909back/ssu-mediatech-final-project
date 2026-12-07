@@ -9,6 +9,7 @@ import {
   cutout,
   isSupportedImage,
   prepareCutout,
+  segment,
   type CutoutResult,
   type PreparedCutout,
 } from '@/lib/cutout'
@@ -29,7 +30,7 @@ export default function StickerPanel({ onAdd }: Props) {
   const [prepared, setPrepared] = useState<PreparedCutout | null>(null)
   const [tolerance, setTolerance] = useState(DEFAULT_TOLERANCE)
   const [result, setResult] = useState<CutoutResult | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<false | 'open' | 'segment'>(false)
 
   useEffect(() => {
     if (!prepared) return
@@ -43,15 +44,24 @@ export default function StickerPanel({ onAdd }: Props) {
       toast.error(UNSUPPORTED_MESSAGE)
       return
     }
-    setBusy(true)
+    setBusy('open')
+    let prep: PreparedCutout
     try {
       setResult(null)
-      setPrepared(await prepareCutout(file))
+      prep = await prepareCutout(file)
     } catch {
       toast.error('이미지를 열 수 없어요')
-    } finally {
       setBusy(false)
+      return
     }
+    setBusy('segment')
+    try {
+      prep = await segment(prep)
+    } catch {
+      toast.error('배경 인식 모델을 불러오지 못해 단색 배경 방식으로 지웠어요')
+    }
+    setPrepared(prep)
+    setBusy(false)
   }
 
   const addBuiltin = async (src: string) => {
@@ -85,9 +95,9 @@ export default function StickerPanel({ onAdd }: Props) {
 
       <PanelSection title="내 사진으로 만들기">
         {!prepared ? (
-          <Button variant="outline" className="w-full" disabled={busy} onClick={() => fileRef.current?.click()}>
+          <Button variant="outline" className="w-full" disabled={!!busy} onClick={() => fileRef.current?.click()}>
             <Upload />
-            {busy ? '여는 중' : '이미지 올리기'}
+            {busy === 'open' ? '여는 중' : busy === 'segment' ? '배경 지우는 중…' : '이미지 올리기'}
           </Button>
         ) : (
           <div className="flex flex-col gap-4">
