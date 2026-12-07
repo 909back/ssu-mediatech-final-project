@@ -22,6 +22,7 @@ import {
   Heart,
   LoaderCircle,
   VideoOff,
+  Timer,
 } from 'lucide-react'
 import P5Canvas from '@/components/P5Canvas'
 import { Button } from '@/components/ui/button'
@@ -530,36 +531,15 @@ export default function ShootScreen() {
 
       {/* Right: frame + actions */}
       <aside className="flex shrink-0 flex-col gap-4 lg:w-[340px]">
-        <div className="flex items-center justify-between gap-3" onPointerUp={blurAfterPointer}>
-          <ToggleGroup
-            type="single"
-            value={String(countdownSec)}
-            onValueChange={(v) => v && setCountdownSec(Number(v) as typeof countdownSec)}
-            disabled={shooting}
-            aria-label="타이머"
-            spacing={1}
-            className="rounded-full bg-paper-2 p-1"
-          >
-            {COUNTDOWN_OPTIONS.map((sec) => (
-              <ToggleGroupItem
-                key={sec}
-                value={String(sec)}
-                aria-label={`${sec}초 타이머`}
-                className="h-8 rounded-full px-3 text-sm text-ink-2 tabular-nums hover:bg-paper-3 hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-paper"
-              >
-                {sec}초
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <span className="rounded-full bg-paper-2 px-3 py-1 text-sm font-semibold text-ink tabular-nums" aria-live="polite">
-            {taken}/{shots.length}컷
-          </span>
-        </div>
-
         <div className="space-y-1">
-          <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-ink">
-            {review ? '다 찍었어요' : shooting ? '찍는 중이에요' : '포즈를 준비해요'}
-          </h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-ink">
+              {review ? '다 찍었어요' : shooting ? '찍는 중이에요' : '포즈를 준비해요'}
+            </h1>
+            <span className="shrink-0 rounded-full bg-paper-2 px-3 py-1 text-sm font-semibold text-ink tabular-nums" aria-live="polite">
+              {taken}/{shots.length}컷
+            </span>
+          </div>
           {review && <p className="text-base text-ink-2">다시 찍고 싶은 칸을 눌러 보세요.</p>}
         </div>
 
@@ -595,6 +575,30 @@ export default function ShootScreen() {
               <ArrowRight />
             </Button>
           ) : (
+            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-ink-2" onPointerUp={blurAfterPointer}>
+              <Timer className="size-4 shrink-0" aria-hidden />
+              <ToggleGroup
+                type="single"
+                value={String(countdownSec)}
+                onValueChange={(v) => v && setCountdownSec(Number(v) as typeof countdownSec)}
+                disabled={shooting}
+                aria-label="타이머"
+                spacing={1}
+                className="rounded-full bg-paper-2 p-1"
+              >
+                {COUNTDOWN_OPTIONS.map((sec) => (
+                  <ToggleGroupItem
+                    key={sec}
+                    value={String(sec)}
+                    aria-label={`${sec}초 타이머`}
+                    className="h-9 rounded-full px-3 text-sm text-ink-2 tabular-nums hover:bg-paper-3 hover:text-ink data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-ink data-[state=on]:shadow-(--shadow-card)"
+                  >
+                    {sec}초
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
             <Button
               size="action"
               disabled={!canShoot}
@@ -608,6 +612,7 @@ export default function ShootScreen() {
                 </kbd>
               )}
             </Button>
+            </div>
           )}
       </div>
 
