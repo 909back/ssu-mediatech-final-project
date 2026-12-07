@@ -55,6 +55,7 @@ import HandFeedback, { type HandView } from './HandFeedback'
 import { previewSketch, sketchCanvas, type FaceSample, type PreviewProps } from './previewSketch'
 import { useDetection } from './useDetection'
 import type p5 from 'p5'
+import { useBrowserBack } from '@/hooks/useLeaveGuard'
 
 const GESTURE_COOLDOWN_MS = 3000
 /** Between shots: long enough to read "포즈 바꿔요" and change pose before the next countdown. */
@@ -371,6 +372,7 @@ export default function ShootScreen() {
     goTo('frame')
   }
   const onBack = () => (anyTaken || shooting ? setConfirmBack(true) : leave())
+  useBrowserBack(onBack)
 
   const taken = shots.filter(Boolean).length
   const previewProps: PreviewProps = {

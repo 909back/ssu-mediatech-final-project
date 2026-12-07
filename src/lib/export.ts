@@ -1,11 +1,15 @@
 /**
  * Export the composed frame as PNG, GIF or WebM. Owned by the save stage.
  *
- *   exportPNG(canvas, filename?)                              => Promise<void>
+ *   exportPNG(canvas, filename?)                              => Promise<SaveResult>
  *   exportGIF(shots, layout, decor, { width, fps, seconds, eightShotMode, onProgress })
- *                                                              => Promise<void>
+ *                                                              => Promise<SaveResult>
  *   exportWebM(shots, layout, decor, { seconds, fps, height, eightShotMode, onProgress })
- *                                                              => Promise<void>
+ *                                                              => Promise<SaveResult>
+ *
+ * On touch devices that can share files, the file goes to the share sheet
+ * (save to Photos, send to Instagram...); everywhere else it downloads.
+ * Nothing is uploaded either way.
  *
  * `shots` is store.shots. Each frame is drawn with composeLayout() from
  * src/lib/compose, so decoration matches the PNG exactly. A shot without a
@@ -46,11 +50,39 @@ export class ExportError extends Error {
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-/** dotori-4cut-YYYYMMDD-HHmm.<ext> */
+/** 도토리네컷-YYYYMMDD-HHmm.<ext> */
 export function exportFilename(ext: string, date = new Date()): string {
   const d = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`
   const t = `${pad2(date.getHours())}${pad2(date.getMinutes())}`
-  return `dotori-4cut-${d}-${t}.${ext}`
+  return `도토리네컷-${d}-${t}.${ext}`
+}
+
+/** shared: went to the share sheet · downloaded: saved as a file · cancelled: share sheet closed. */
+export type SaveResult = 'shared' | 'downloaded' | 'cancelled'
+
+/** Phones and tablets: the share sheet is the way into Photos. Desktops keep a plain download. */
+function canShareFile(file: File): boolean {
+  return (
+    typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    navigator.canShare({ files: [file] })
+  )
+}
+
+async function saveBlob(blob: Blob, filename: string): Promise<SaveResult> {
+  const file = new File([blob], filename, { type: blob.type })
+  if (canShareFile(file)) {
+    try {
+      await navigator.share({ files: [file], title: '도토리네컷' })
+      return 'shared'
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+      // NotAllowedError (the tap is too long ago after a slow GIF/video export) or anything else: download instead.
+    }
+  }
+  downloadBlob(blob, filename)
+  return 'downloaded'
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -74,12 +106,12 @@ const wrap = (err: unknown) =>
 export async function exportPNG(
   canvas: HTMLCanvasElement,
   filename = exportFilename('png'),
-): Promise<void> {
+): Promise<SaveResult> {
   try {
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'),
     )
-    downloadBlob(blob, filename)
+    return await saveBlob(blob, filename)
   } catch (err) {
     throw wrap(err)
   }
@@ -222,7 +254,7 @@ export async function exportGIF(
   layout: ExportLayout,
   decor: unknown,
   opts: GifOptions = {},
-): Promise<void> {
+): Promise<SaveResult> {
   const { width = 400, fps = 10, seconds = 3, eightShotMode = false, onProgress } = opts
   const report = (v: number) => onProgress?.(Math.min(1, Math.max(0, v)))
   try {
@@ -247,8 +279,8 @@ export async function exportGIF(
     } catch {
       bytes = await encodeOnMainThread(frameData, delay, encodeProgress)
     }
-    downloadBlob(new Blob([bytes as BlobPart], { type: 'image/gif' }), exportFilename('gif'))
     report(1)
+    return await saveBlob(new Blob([bytes as BlobPart], { type: 'image/gif' }), exportFilename('gif'))
   } catch (err) {
     throw wrap(err)
   }
@@ -284,7 +316,7 @@ export async function exportWebM(
   layout: ExportLayout,
   decor: unknown,
   opts: WebMOptions = {},
-): Promise<void> {
+): Promise<SaveResult> {
   const { seconds = 6, fps = 30, height = 960, eightShotMode = false, onProgress } = opts
   const report = (v: number) => onProgress?.(Math.min(1, Math.max(0, v)))
 
@@ -342,8 +374,8 @@ export async function exportWebM(
     stream.getTracks().forEach((tr) => tr.stop())
 
     if (!chunks.length) throw new Error('Recording produced no data')
-    downloadBlob(new Blob(chunks, { type: 'video/webm' }), exportFilename('webm'))
     report(1)
+    return await saveBlob(new Blob(chunks, { type: 'video/webm' }), exportFilename('webm'))
   } catch (err) {
     throw wrap(err)
   }

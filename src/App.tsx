@@ -10,6 +10,7 @@ import ShootScreen from '@/screens/shoot/ShootScreen'
 import StartScreen from '@/screens/start/StartScreen'
 import { SCREENS, useApp, type Screen } from '@/store/useApp'
 import { asset } from '@/lib/utils'
+import { useLeaveGuard } from '@/hooks/useLeaveGuard'
 
 const SCREEN_COMPONENTS: Record<Screen, ComponentType> = {
   start: StartScreen,
@@ -41,6 +42,7 @@ if (import.meta.env.DEV) {
 export default function App() {
   const screen = useApp((s) => s.screen)
   const Screen = SCREEN_COMPONENTS[screen] ?? StartScreen
+  useLeaveGuard()
   return (
     <TooltipProvider>
       <AppShell screen={screen}>

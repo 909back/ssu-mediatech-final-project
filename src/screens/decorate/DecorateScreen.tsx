@@ -13,6 +13,7 @@ import PenPanel from './PenPanel'
 import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
 import { SAMPLE_SHOTS, makeSticker, restack } from './stickers'
+import { useBrowserBack } from '@/hooks/useLeaveGuard'
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -29,6 +30,7 @@ export default function DecorateScreen() {
   const storeShots = useApp((s) => s.shots)
   const decor = useApp((s) => s.decor)
   const goTo = useApp((s) => s.goTo)
+  useBrowserBack(() => goTo('shoot'))
   const updateDecor = useApp((s) => s.updateDecor)
   const updateSticker = useApp((s) => s.updateSticker)
   const removeSticker = useApp((s) => s.removeSticker)

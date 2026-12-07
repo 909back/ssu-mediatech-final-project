@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { LAYOUTS, cellRects, shotCount, type Layout, type LayoutId } from '@/lib/layouts'
 import { cn, asset } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
+import { useBrowserBack } from '@/hooks/useLeaveGuard'
 
 const SAMPLES = [
   asset('/brand/sample-wink.webp'),
@@ -84,6 +85,7 @@ function FramePreview({ layout, eightShotMode, height, schematic = false }: Prev
 
 export default function FrameScreen() {
   const goTo = useApp((s) => s.goTo)
+  useBrowserBack(() => goTo('start'))
   const storedLayoutId = useApp((s) => s.layoutId)
   const storedEight = useApp((s) => s.eightShotMode)
   const setLayout = useApp((s) => s.setLayout)

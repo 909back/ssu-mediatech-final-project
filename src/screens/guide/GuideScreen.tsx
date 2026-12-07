@@ -4,6 +4,7 @@ import { ArrowLeft, Camera } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useApp } from '@/store/useApp'
 import { asset } from '@/lib/utils'
+import { useBrowserBack } from '@/hooks/useLeaveGuard'
 
 const ILLUSTRATION_SIZE = 360
 const RETRY_MS = 2000
@@ -70,6 +71,7 @@ export default function GuideScreen() {
     },
     [goTo, setGuideSeen]
   )
+  useBrowserBack(() => leave('frame'))
 
   useEffect(() => {
     startRef.current?.focus({ preventScroll: true })
