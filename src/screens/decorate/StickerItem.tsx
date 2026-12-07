@@ -162,9 +162,12 @@ export default function StickerItem({
             onPointerMove={onMove}
             onPointerUp={end}
             onPointerCancel={end}
-            className="absolute -top-11 left-1/2 flex size-7 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-foreground bg-background text-foreground shadow-sm"
+            className="absolute -top-[52px] left-1/2 flex size-11 -translate-x-1/2 cursor-grab touch-none items-center justify-center"
           >
-            <RotateCw className="size-3.5" />
+            {/* 44px hit area, small visible knob */}
+            <span className="flex size-7 items-center justify-center rounded-full border border-foreground bg-background text-foreground shadow-sm">
+              <RotateCw className="size-3.5" />
+            </span>
           </button>
           <button
             type="button"
@@ -174,8 +177,10 @@ export default function StickerItem({
             onPointerMove={onMove}
             onPointerUp={end}
             onPointerCancel={end}
-            className="absolute -right-3 -bottom-3 size-6 cursor-nwse-resize touch-none rounded-full border-2 border-foreground bg-background shadow-sm"
-          />
+            className="absolute -right-[22px] -bottom-[22px] flex size-11 cursor-nwse-resize touch-none items-center justify-center"
+          >
+            <span className="size-6 rounded-full border-2 border-foreground bg-background shadow-sm" />
+          </button>
         </>
       )}
     </div>

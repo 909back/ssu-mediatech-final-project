@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Minus, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComposeShot } from '@/lib/compose'
@@ -80,6 +80,23 @@ export default function DecorateScreen() {
     setSelectedId(null)
   }, [selectedId, removeSticker])
 
+  /** Turn the selected sticker by `deg` (keyboard [ ], toolbar). */
+  const rotateSelected = useCallback(
+    (deg: number) => {
+      const st = useApp.getState().decor.stickers.find((s) => s.id === selectedId)
+      if (st) updateSticker(st.id, { rotation: (((st.rotation + deg) % 360) + 360) % 360 })
+    },
+    [selectedId, updateSticker],
+  )
+  /** Resize the selected sticker by `factor` (keyboard + -, toolbar). */
+  const scaleSelected = useCallback(
+    (factor: number) => {
+      const st = useApp.getState().decor.stickers.find((s) => s.id === selectedId)
+      if (st) updateSticker(st.id, { scale: Math.min(6, Math.max(0.05, st.scale * factor)) })
+    },
+    [selectedId, updateSticker],
+  )
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return
@@ -94,6 +111,17 @@ export default function DecorateScreen() {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault()
         deleteSelected()
+        return
+      }
+      // [ ] rotate, + - resize (same as the toolbar buttons).
+      if (e.key === '[' || e.key === ']') {
+        e.preventDefault()
+        rotateSelected((e.key === ']' ? 1 : -1) * (e.shiftKey ? 45 : 15))
+        return
+      }
+      if (e.key === '+' || e.key === '=' || e.key === '-') {
+        e.preventDefault()
+        scaleSelected(e.key === '-' ? 1 / 1.1 : 1.1)
         return
       }
       const step = e.shiftKey ? 10 : 2
@@ -111,7 +139,7 @@ export default function DecorateScreen() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, deleteSelected, updateSticker])
+  }, [selectedId, deleteSelected, updateSticker, rotateSelected, scaleSelected])
 
   const onAddSticker = (src: string, natural: { width: number; height: number }) => {
     const sticker = makeSticker(src, natural, layout, decor.stickers)
@@ -147,6 +175,19 @@ export default function DecorateScreen() {
         <div className="flex h-16 shrink-0 items-center justify-center gap-4 px-6">
           {selected ? (
             <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-(--shadow-card)">
+              <Button variant="ghost" size="icon-sm" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기 ( [ )" onClick={() => rotateSelected(-15)}>
+                <RotateCcw />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기 ( ] )" onClick={() => rotateSelected(15)}>
+                <RotateCw />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="작게" title="작게 ( - )" onClick={() => scaleSelected(1 / 1.1)}>
+                <Minus />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="크게" title="크게 ( + )" onClick={() => scaleSelected(1.1)}>
+                <Plus />
+              </Button>
+              <span aria-hidden className="mx-1 h-5 w-px bg-rule-2" />
               <Button variant="ghost" size="sm" disabled={rank >= order.length - 1} onClick={() => reorder(1)}>
                 <ArrowUpToLine />
                 앞으로
