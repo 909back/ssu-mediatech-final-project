@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { composeLayout, type ComposeShot } from '@/lib/compose'
+import { cn } from '@/lib/utils'
 import type { Layout } from '@/lib/layouts'
 import type { Decor, PenStroke, Sticker } from '@/store/useApp'
 import PenLayer, { type PenTool } from './PenLayer'
@@ -19,6 +20,10 @@ interface Props {
   penActive: boolean
   penTool: PenTool
   onPenStroke: (stroke: PenStroke) => void
+  /** 1 = fit the box; above 1 the box scrolls */
+  zoom: number
+  /** Ctrl/⌘ + wheel or trackpad pinch: ask for a zoom step (+1 in, -1 out) */
+  onZoomStep: (dir: 1 | -1) => void
 }
 
 /**
@@ -37,6 +42,8 @@ export default function DecoratePreview({
   penActive,
   penTool,
   onPenStroke,
+  zoom,
+  onZoomStep,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
@@ -55,7 +62,43 @@ export default function DecoratePreview({
     return () => ro.disconnect()
   }, [])
 
-  const k = box.h && box.w ? Math.min(box.h / layout.height, box.w / layout.width) : 0
+  const fitK = box.h && box.w ? Math.min(box.h / layout.height, box.w / layout.width) : 0
+  const k = fitK * zoom
+
+  // Keep the point at the middle of the view in the middle when the zoom changes.
+  const prevZoom = useRef(zoom)
+  useLayoutEffect(() => {
+    const el = boxRef.current
+    const from = prevZoom.current
+    prevZoom.current = zoom
+    if (!el || from === zoom) return
+    const r = zoom / from
+    const cx = el.scrollLeft + el.clientWidth / 2
+    const cy = el.scrollTop + el.clientHeight / 2
+    el.scrollLeft = cx * r - el.clientWidth / 2
+    el.scrollTop = cy * r - el.clientHeight / 2
+  }, [zoom])
+
+  // Ctrl/⌘ + wheel (also what a trackpad pinch sends) zooms the photo, not the whole page.
+  const stepRef = useRef(onZoomStep)
+  useEffect(() => {
+    stepRef.current = onZoomStep
+  })
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    let last = 0
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return
+      e.preventDefault()
+      const now = performance.now()
+      if (now - last < 120 || Math.abs(e.deltaY) < 2) return
+      last = now
+      stepRef.current(e.deltaY < 0 ? 1 : -1)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [])
   const displayW = Math.round(layout.width * k)
   const displayH = Math.round(layout.height * k)
 
@@ -64,7 +107,8 @@ export default function DecoratePreview({
   useEffect(() => {
     if (!k) return
     let cancelled = false
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    // Cap the backing resolution so a 300% zoom of a big layout stays a sane canvas size.
+    const dpr = Math.min(2, window.devicePixelRatio || 1, 2 / Math.max(k, 0.01))
     const timer = window.setTimeout(async () => {
       const out = await composeLayout(
         shots,
@@ -99,9 +143,12 @@ export default function DecoratePreview({
   })
 
   return (
-    <div ref={boxRef} className="relative flex min-h-0 flex-1 items-center justify-center">
+    <div
+      ref={boxRef}
+      className={cn('relative flex min-h-0 flex-1', zoom > 1 ? 'overflow-auto overscroll-contain' : 'overflow-hidden')}
+    >
       <div
-        className="relative shadow-(--shadow-card)"
+        className="relative m-auto shrink-0 shadow-(--shadow-card)"
         style={{ width: displayW, height: displayH }}
         onPointerDown={() => onSelect(null)}
       >

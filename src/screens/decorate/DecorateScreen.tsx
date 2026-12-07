@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Minus, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Minus, Plus, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComposeShot } from '@/lib/compose'
@@ -15,6 +15,8 @@ import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
 import { SAMPLE_SHOTS, makeSticker, restack } from './stickers'
 import { useBrowserBack } from '@/hooks/useLeaveGuard'
+
+const ZOOMS = [1, 1.5, 2, 3] as const
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -42,6 +44,13 @@ export default function DecorateScreen() {
   // "모두 지우기" can be undone once: the cleared strokes wait here.
   const [cleared, setCleared] = useState<PenStroke[] | null>(null)
   const penActive = tab === 'pen'
+  // Preview zoom: 1 = fit. Ctrl/⌘ + wheel or pinch steps through ZOOMS too.
+  const [zoomIdx, setZoomIdx] = useState(0)
+  const zoom = ZOOMS[zoomIdx]
+  const zoomStep = useCallback(
+    (dir: 1 | -1) => setZoomIdx((i) => Math.min(ZOOMS.length - 1, Math.max(0, i + dir))),
+    [],
+  )
   const strokes = decor.pen ?? []
 
   const onPenStroke = useCallback(
@@ -158,7 +167,28 @@ export default function DecorateScreen() {
   return (
     <section className="flex flex-col gap-6 px-4 pb-6 lg:h-full lg:px-8 lg:pb-8">
       <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row lg:gap-8">
-      <div className="flex h-[640px] min-w-0 shrink-0 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto lg:flex-1">
+      <div className="relative flex h-[640px] min-w-0 shrink-0 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto lg:flex-1">
+        {/* Zoom, top right of the preview card */}
+        <div
+          className="absolute top-3 right-3 z-30 flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card)"
+          role="group"
+          aria-label="사진 크게 보기"
+        >
+          <Button variant="ghost" size="icon-sm" aria-label="작게 보기" title="작게 보기 (⌘/Ctrl + 스크롤)" disabled={zoomIdx === 0} onClick={() => zoomStep(-1)}>
+            <ZoomOut />
+          </Button>
+          <button
+            type="button"
+            onClick={() => setZoomIdx(0)}
+            title="화면에 맞추기"
+            className="h-8 min-w-14 rounded-full px-2 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
+          >
+            {zoom === 1 ? '맞춤' : `${Math.round(zoom * 100)}%`}
+          </button>
+          <Button variant="ghost" size="icon-sm" aria-label="크게 보기" title="크게 보기 (⌘/Ctrl + 스크롤)" disabled={zoomIdx === ZOOMS.length - 1} onClick={() => zoomStep(1)}>
+            <ZoomIn />
+          </Button>
+        </div>
         <div className="flex min-h-0 flex-1 px-8 pt-14 pb-2">
           <DecoratePreview
             shots={shots}
@@ -171,6 +201,8 @@ export default function DecorateScreen() {
             penActive={penActive}
             penTool={penTool}
             onPenStroke={onPenStroke}
+            zoom={zoom}
+            onZoomStep={zoomStep}
           />
         </div>
         <div className="flex h-16 shrink-0 items-center justify-center gap-4 px-6">
