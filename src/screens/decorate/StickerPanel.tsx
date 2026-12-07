@@ -8,6 +8,7 @@ import {
   DEFAULT_TOLERANCE,
   cutout,
   isSupportedImage,
+  preloadSegmenter,
   prepareCutout,
   segment,
   type CutoutResult,
@@ -31,6 +32,8 @@ export default function StickerPanel({ onAdd }: Props) {
   const [tolerance, setTolerance] = useState(DEFAULT_TOLERANCE)
   const [result, setResult] = useState<CutoutResult | null>(null)
   const [busy, setBusy] = useState<false | 'open' | 'segment'>(false)
+
+  useEffect(preloadSegmenter, [])
 
   useEffect(() => {
     if (!prepared) return
