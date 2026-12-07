@@ -47,12 +47,18 @@ npm run preview  # 빌드 결과 미리 보기
 
 처음 촬영 화면에 들어가면 브라우저가 카메라 권한을 묻습니다. 손과 얼굴 인식 모델(ml5.js)은 처음 한 번 인터넷에서 불러옵니다.
 
+스티커 배경 지우기 모델도 처음 이미지를 올릴 때 한 번 인터넷에서 받고, 이후에는 브라우저 캐시를 씁니다. 사진은 밖으로 보내지 않고 브라우저 안에서만 처리합니다.
+
+- 모델 가중치: `huggingface.co`의 [briaai/RMBG-1.4](https://huggingface.co/briaai/RMBG-1.4) (WebGPU fp16 약 88MB, 그 외 wasm q8 약 44MB)
+- ONNX Runtime 실행 파일(`.mjs`, `.wasm`): `cdn.jsdelivr.net`의 `onnxruntime-web` (transformers.js 기본값. 파일당 25MiB 제한 때문에 앱에 넣지 않습니다)
+
 ## 기술 스택
 
 - Vite, React 19, TypeScript
 - Tailwind CSS v4, shadcn/ui(Radix), Radix Colors 팔레트(포인트 색 #7B481E)
 - p5.js 1.x 인스턴스 모드: 카메라 미리보기와 촬영, 펜 낙서
 - ml5.js 1.x: handPose(손 제스처), faceMesh(얼굴 필터)
+- transformers.js(`@huggingface/transformers`) + RMBG-1.4: 스티커 배경 지우기(Web Worker, WebGPU 또는 wasm)
 - zustand(상태), motion(애니메이션), gifenc(GIF), MediaRecorder(WebM)
 - 글꼴: Pretendard Variable(앱에 포함)
 
@@ -105,3 +111,4 @@ docs/            흐름 문서, 설계 문서, 기획서 수정사항
 - 캐릭터, 사용법 그림, 스티커, 프레임 그림은 팀이 만든 캐릭터를 바탕으로 Google Gemini 이미지 모델(Nano Banana Pro)로 생성했습니다.
 - 숭실대 캠퍼스 테마는 위키미디어 공용의 캠퍼스 사진을 참고해 새로 그렸습니다. 원본 사진은 저장소에 포함하지 않았고, 학교 로고와 교표는 쓰지 않았습니다.
 - 손과 얼굴 인식: [ml5.js](https://ml5js.org/)
+- 스티커 배경 지우기 모델: [RMBG-1.4](https://huggingface.co/briaai/RMBG-1.4)(BRIA AI), `bria-rmbg-1.4` 라이선스로 **비상업적 사용만 허용**됩니다. 상업적으로 쓰려면 BRIA와 별도 계약이 필요합니다. 이 프로젝트는 수업 과제로 비상업적으로 사용합니다.

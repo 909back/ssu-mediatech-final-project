@@ -10,7 +10,7 @@
  * With a mask (segment() succeeded): alpha comes from the RMBG-1.4 matte, run in
  * a Web Worker (src/lib/cutout.worker.ts: WebGPU fp16 ~88 MB, or wasm q8 ~44 MB).
  * The model is fetched from the Hugging Face hub (preloadSegmenter() when the
- * sticker panel opens) and cached by the browser. tolerance shifts the matte cutoff.
+ * user clicks upload) and cached by the browser. tolerance shifts the matte cutoff.
  *
  * Without a mask (model failed to load, offline): collect the dominant colors
  * along the image border, then flood fill from every border pixel through
@@ -81,12 +81,19 @@ export async function prepareCutout(file: File, maxSize = CUTOUT_MAX_SIZE): Prom
 let worker: Worker | null = null
 let nextId = 0
 const pending = new Map<number, { resolve: (m: Uint8ClampedArray) => void; reject: (e: Error) => void }>()
+const progressListeners = new Set<(ratio: number) => void>()
 
 function getWorker() {
   if (worker) return worker
   const w = new Worker(new URL('./cutout.worker.ts', import.meta.url), { type: 'module' })
-  w.onmessage = (e: MessageEvent<{ type: 'mask' | 'error'; id?: number; buffer?: ArrayBuffer; message?: string }>) => {
-    const { type, id, buffer, message } = e.data
+  w.onmessage = (
+    e: MessageEvent<{ type: 'mask' | 'error' | 'progress'; id?: number; buffer?: ArrayBuffer; message?: string; loaded?: number; total?: number }>,
+  ) => {
+    const { type, id, buffer, message, loaded, total } = e.data
+    if (type === 'progress') {
+      if (total) for (const l of progressListeners) l(loaded! / total)
+      return
+    }
     const p = id === undefined ? undefined : pending.get(id)
     if (!p) return // prefetch errors: the next segment() retries the load
     pending.delete(id!)
@@ -102,20 +109,24 @@ function getWorker() {
   return (worker = w)
 }
 
-/** Starts downloading the model in the background, so the first segment() is fast. */
+/** Starts downloading the model in the background (call it when the user starts an upload). */
 export function preloadSegmenter() {
   getWorker().postMessage({ type: 'load' })
 }
 
-/** Runs the matting model (in a worker) and stores its mask on `prepared`. Rejects if the model can't load. */
-export function segment(prepared: PreparedCutout): Promise<PreparedCutout> {
+/**
+ * Runs the matting model (in a worker) and stores its mask on `prepared`. Rejects if
+ * the model can't load. onProgress gets the model download ratio (0..1) while it loads.
+ */
+export function segment(prepared: PreparedCutout, onProgress?: (ratio: number) => void): Promise<PreparedCutout> {
   const { data, width, height } = prepared
   const buffer = data.data.slice().buffer
   const id = nextId++
-  return new Promise((resolve, reject) => {
+  if (onProgress) progressListeners.add(onProgress)
+  return new Promise<PreparedCutout>((resolve, reject) => {
     pending.set(id, { resolve: (mask) => resolve({ ...prepared, mask }), reject })
     getWorker().postMessage({ type: 'segment', id, width, height, buffer }, [buffer])
-  })
+  }).finally(() => onProgress && progressListeners.delete(onProgress))
 }
 
 /** Up to 4 dominant border colors (quantized buckets, averaged). */
