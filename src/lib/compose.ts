@@ -81,7 +81,6 @@ export const THEMES: { id: ThemeId; label: string }[] = [
   { id: 'basic', label: '기본' },
   { id: 'forest', label: '도토리 숲' },
   { id: 'campus', label: '숭실대 캠퍼스' },
-  { id: 'retro', label: '레트로 픽셀' },
   { id: 'autumn', label: '가을 낙엽' },
   { id: 'winter', label: '겨울 눈' },
   { id: 'spring', label: '벚꽃 봄' },
