@@ -17,7 +17,7 @@ interface Props {
   onClear: () => void
 }
 
-const selectedRing = 'ring-2 ring-ink ring-offset-2 ring-offset-paper'
+const selectedRing = 'ring-[3px] ring-brand-9 ring-offset-2 ring-offset-paper'
 
 export default function PenPanel({ tool, onTool, canUndo, canClear, onUndo, onClear }: Props) {
   const isPen = tool.mode === 'pen'

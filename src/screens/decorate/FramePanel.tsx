@@ -16,7 +16,7 @@ interface Props {
   decor: Decor
 }
 
-const selectedRing = 'ring-2 ring-ink ring-offset-2 ring-offset-paper'
+const selectedRing = 'ring-[3px] ring-brand-9 ring-offset-2 ring-offset-paper'
 
 export default function FramePanel({ shots, layout, eightShotMode, decor }: Props) {
   const updateDecor = useApp((s) => s.updateDecor)
@@ -90,13 +90,13 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
                 onClick={() => updateDecor({ theme: t.id as ThemeId, bgImage: null })}
                 className={cn(
                   'flex flex-col items-center gap-1.5 rounded-lg p-1.5 text-xs text-ink-2 transition-colors hover:bg-paper-3',
-                  active && 'font-semibold text-foreground',
+                  active && 'bg-brand-2 font-semibold text-brand-12 hover:bg-brand-2',
                 )}
               >
                 <span
                   className={cn(
                     'flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-paper-2',
-                    active && 'ring-2 ring-foreground',
+                    active && 'ring-[3px] ring-brand-9 ring-offset-2 ring-offset-brand-2',
                   )}
                 >
                   {thumbs[t.id] && <img draggable={false} src={thumbs[t.id]} alt="" className="h-full w-auto object-contain" />}
