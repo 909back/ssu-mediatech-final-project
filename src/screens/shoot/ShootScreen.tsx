@@ -39,6 +39,7 @@ import { useCamera } from '@/hooks/useCamera'
 import type { FaceFilterId } from '@/lib/face'
 import { createHoldTracker, createSteadyTracker, isNearHand, isOpenPalm, type HandPrediction } from '@/lib/gesture'
 import { cellAspect, cellRects } from '@/lib/layouts'
+import { asset } from '@/lib/utils'
 import { prefersReducedMotion } from '@/lib/motion'
 import {
   COUNTDOWN_OPTIONS,
@@ -445,16 +446,16 @@ export default function ShootScreen() {
           {count !== null && (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4" aria-hidden>
               {shotNo !== null && (
-                <span className="rounded-full bg-paper px-4 py-1.5 text-lg font-bold text-ink tabular-nums shadow-(--shadow-card)">
+                <span className="rounded-full bg-brand-3 px-4 py-1.5 text-lg font-bold text-brand-10 tabular-nums shadow-(--shadow-card)">
                   {shotNo} / {shots.length}
                 </span>
               )}
               <motion.span
                 key={count}
-                className="grid size-52 place-items-center rounded-full bg-paper text-[8.5rem] leading-none font-extrabold text-ink tabular-nums shadow-(--shadow-card)"
-                initial={reduceMotion ? false : { scale: 1.35, opacity: 0 }}
+                className="grid size-52 place-items-center rounded-full border-[6px] border-brand-6 bg-brand-3 text-[8.5rem] leading-none font-extrabold text-brand-10 tabular-nums shadow-(--shadow-card)"
+                initial={reduceMotion ? false : { scale: 0.6, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                transition={reduceMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 420, damping: 18 }}
               >
                 {count}
               </motion.span>
@@ -465,12 +466,13 @@ export default function ShootScreen() {
           {between && count === null && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center" aria-hidden>
               <motion.div
-                className="flex flex-col items-center gap-1 rounded-(--radius-card) bg-paper px-8 py-5 text-center shadow-(--shadow-card)"
-                initial={reduceMotion ? false : { y: 12, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                className="flex flex-col items-center gap-1 rounded-(--radius-card) bg-brand-2 px-8 pt-4 pb-5 text-center shadow-(--shadow-card)"
+                initial={reduceMotion ? false : { y: 16, scale: 0.9, opacity: 0 }}
+                animate={{ y: 0, scale: 1, opacity: 1 }}
+                transition={reduceMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 22 }}
               >
-                <span className="text-3xl font-extrabold text-ink">포즈 바꿔요!</span>
+                <img src={asset('/brand/face.webp')} alt="" width={96} height={77} draggable={false} className="mb-1 h-16 w-auto select-none" />
+                <span className="text-3xl font-extrabold text-brand-12">포즈 바꿔요!</span>
                 {shotNo !== null && (
                   <span className="text-lg font-semibold text-ink-2 tabular-nums">
                     다음 {shotNo + 1} / {shots.length}
