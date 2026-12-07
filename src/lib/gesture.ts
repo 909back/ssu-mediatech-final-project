@@ -125,12 +125,25 @@ function isThumbOpen(hand: HandPrediction): boolean {
 }
 
 /**
- * Open palm: all four fingers fully straight and the thumb out.
- * Three fingers up (pinky held down by the thumb, or ring half bent) does not count.
+ * Palm turned to the camera, not edge-on: seen from the side the four knuckles
+ * stack into a line, so the index-to-pinky knuckle span shrinks next to the palm
+ * length (about 0.7 to 0.9 facing the camera, under 0.3 edge-on). 0.42 still lets
+ * a hand turned about 50 degrees through.
+ */
+function isPalmFacing(hand: HandPrediction): boolean {
+  const k = hand.keypoints
+  return dist(k[FINGERS.index.mcp], k[FINGERS.pinky.mcp]) > palmSize(hand) * 0.42
+}
+
+/**
+ * Open palm: palm to the camera, all four fingers fully straight and the thumb out.
+ * Three fingers up (pinky held down by the thumb, or ring half bent) does not count,
+ * nor does the edge of a flat hand.
  */
 export function isOpenPalm(hand: HandPrediction): boolean {
   if (!hand?.keypoints || hand.keypoints.length < 21) return false
   return (
+    isPalmFacing(hand) &&
     (Object.keys(FINGERS) as Finger[]).every((f) => isFingerExtended(hand, f) && isFingerStraight(hand, f)) &&
     isThumbOpen(hand)
   )

@@ -443,44 +443,44 @@ export default function ShootScreen() {
             />
           </div>
 
-          {/* Countdown */}
-          {count !== null && (
-            // Top edge, small: people must still see themselves to pose.
-            <div className="pointer-events-none absolute inset-x-0 top-4 flex items-center justify-center gap-3 lg:top-6" aria-hidden>
-              <motion.span
-                key={count}
-                className="grid size-24 place-items-center rounded-full border-[5px] border-brand-6 bg-brand-3 text-6xl leading-none font-extrabold text-brand-10 tabular-nums shadow-(--shadow-card) lg:size-28 lg:text-7xl"
-                initial={reduceMotion ? false : { scale: 0.6, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={reduceMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 420, damping: 18 }}
-              >
-                {count}
-              </motion.span>
-              {shotNo !== null && (
-                <span className="rounded-full bg-brand-3 px-4 py-1.5 text-lg font-bold text-brand-10 tabular-nums shadow-(--shadow-card)">
-                  {shotNo} / {shots.length}
-                </span>
-              )}
+          {/* Countdown: a bar draining along the top edge, the number small in the corner,
+              so faces stay uncovered while people pose. Neutral, not brand. */}
+          {shooting && shotNo !== null && count !== null && (
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1.5 bg-ink/25" aria-hidden>
+              <motion.div
+                key={shotNo}
+                className="h-full origin-left bg-paper"
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: countdownSec, ease: 'linear' }}
+              />
             </div>
           )}
-
-          {/* Between shots */}
-          {between && count === null && (
-            <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center lg:top-6" aria-hidden>
-              <motion.div
-                className="flex items-center gap-3 rounded-full bg-brand-2 py-2 pr-6 pl-2 shadow-(--shadow-card)"
-                initial={reduceMotion ? false : { y: -16, scale: 0.9, opacity: 0 }}
-                animate={{ y: 0, scale: 1, opacity: 1 }}
-                transition={reduceMotion ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 22 }}
-              >
-                <img src={asset('/brand/face.webp')} alt="" width={60} height={48} draggable={false} className="h-10 w-auto select-none" />
-                <span className="text-2xl font-extrabold text-brand-12">포즈 바꿔요!</span>
-                {shotNo !== null && (
-                  <span className="text-base font-semibold text-brand-11 tabular-nums">
-                    다음 {shotNo + 1} / {shots.length}
-                  </span>
+          {(count !== null || between) && (
+            <div className="pointer-events-none absolute top-4 left-4 z-10 lg:top-5 lg:left-5" aria-hidden>
+              <div className="flex items-center gap-2.5 rounded-full bg-ink/60 py-1.5 pr-4 pl-1.5 text-paper backdrop-blur-sm">
+                {count !== null ? (
+                  <motion.span
+                    key={count}
+                    className="grid size-11 place-items-center rounded-full bg-paper/15 text-3xl leading-none font-extrabold tabular-nums"
+                    initial={reduceMotion ? false : { opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {count}
+                  </motion.span>
+                ) : (
+                  <img src={asset('/brand/face.webp')} alt="" width={44} height={35} draggable={false} className="h-9 w-auto select-none" />
                 )}
-              </motion.div>
+                <span className="flex flex-col leading-tight">
+                  <span className="text-base font-bold">{count !== null ? '찍을게요' : '포즈 바꿔요!'}</span>
+                  {shotNo !== null && (
+                    <span className="text-xs font-medium text-paper/80 tabular-nums">
+                      {count !== null ? `${shotNo} / ${shots.length}컷` : `다음 ${shotNo + 1} / ${shots.length}컷`}
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
           )}
 
