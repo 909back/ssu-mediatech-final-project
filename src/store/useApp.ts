@@ -153,7 +153,8 @@ const initialState = (): AppState => ({
   eightShotMode: false,
   shots: emptyShots(DEFAULT_LAYOUT_ID, false),
   faceFilter: 'none',
-  gestureEnabled: true,
+  // Phones are held in the hand, so the palm gesture starts off there (the switch turns it on).
+  gestureEnabled: !(typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches),
   countdownSec: 3,
   decor: initialDecor(),
 

@@ -16,7 +16,6 @@ export default function StartScreen() {
   const cameraStatus = useApp((s) => s.cameraStatus)
 
   const [loading, setLoading] = useState(false)
-  const [modelFailed, setModelFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
 
   // Kept so the error view stays on screen (with a spinner) while a retry runs.
@@ -30,7 +29,7 @@ export default function StartScreen() {
 
   const busy = loading || cameraStatus === 'requesting'
   const errorKind: StartErrorKind | null =
-    CAMERA_ERRORS[cameraStatus] ?? (modelFailed ? 'model' : null)
+    CAMERA_ERRORS[cameraStatus] ?? null
 
   useEffect(() => {
     mounted.current = true
@@ -79,25 +78,15 @@ export default function StartScreen() {
     if (busy) return
     if (errorKind) setLastKind(errorKind)
     setRetrying(Boolean(errorKind))
-    setModelFailed(false)
     setLoading(true)
-    // Camera permission and the ml5 script load in parallel; the button shows progress meanwhile.
-    const [stream, ml5] = await Promise.all([
-      startCamera(),
-      loadMl5().catch((err) => {
-        console.warn('[start] ml5', err)
-        return null
-      }),
-    ])
+    // Only the camera is waited for. The ml5 script (large) keeps loading in the background;
+    // if it fails, the shoot screen says so and the button / Space still shoot.
+    loadMl5().catch((err) => console.warn('[start] ml5', err))
+    const stream = await startCamera()
     if (!mounted.current) return
     setLoading(false)
     setRetrying(false)
     if (!stream) return // cameraStatus in the store drives the error view
-    if (!ml5) {
-      setLastKind('model')
-      setModelFailed(true)
-      return
-    }
     goTo('frame')
   }, [busy, errorKind, goTo])
 

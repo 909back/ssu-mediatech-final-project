@@ -560,7 +560,7 @@ export default function ShootScreen() {
           {review && <p className="text-base text-ink-2">다시 찍고 싶은 칸을 눌러 보세요.</p>}
         </div>
 
-        <div ref={panelRef} className="relative min-h-[480px] flex-1 overflow-hidden rounded-(--radius-card) bg-paper-2 lg:min-h-0">
+        <div ref={panelRef} className="relative min-h-[360px] flex-1 sm:min-h-[480px] overflow-hidden rounded-(--radius-card) bg-paper-2 lg:min-h-0">
           <div className="absolute inset-0 grid place-items-center">
           <FramePanel
             layout={layout}
@@ -580,8 +580,8 @@ export default function ShootScreen() {
       </aside>
       </div>
 
-      {/* Bottom action bar: same place on every screen. */}
-      <div className="flex shrink-0 items-center justify-between gap-3">
+      {/* Bottom action bar: same place on every screen; pinned to the bottom edge on small screens. */}
+      <div className="sticky bottom-0 z-30 -mx-4 flex shrink-0 items-center justify-between gap-3 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <Button variant="ghost" size="action" onClick={onBack}>
           <ArrowLeft />
           뒤로
@@ -600,7 +600,7 @@ export default function ShootScreen() {
               {shooting ? <LoaderCircle className="animate-spin" /> : <Camera />}
               {shooting ? '찍는 중' : '촬영 시작'}
               {!shooting && (
-                <kbd className="ml-1 rounded border border-current/30 px-1.5 text-xs font-normal opacity-80">
+                <kbd className="ml-1 rounded pointer-coarse:hidden border border-current/30 px-1.5 text-xs font-normal opacity-80">
                   Space
                 </kbd>
               )}

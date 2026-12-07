@@ -10,6 +10,7 @@ import FilterPanel from './FilterPanel'
 import FramePanel from './FramePanel'
 import type { PenTool } from './PenLayer'
 import PenPanel from './PenPanel'
+import { PenQuickBar, TextQuickBar } from './QuickBars'
 import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
 import { SAMPLE_SHOTS, makeSticker, restack } from './stickers'
@@ -201,6 +202,15 @@ export default function DecorateScreen() {
                 삭제
               </Button>
             </div>
+          ) : penActive ? (
+            <PenQuickBar
+              tool={penTool}
+              onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
+              canUndo={strokes.length > 0 || cleared !== null}
+              onUndo={undoPen}
+            />
+          ) : tab === 'text' ? (
+            <TextQuickBar dateOn={decor.dateOn} text={decor.text} />
           ) : null}
         </div>
       </div>
