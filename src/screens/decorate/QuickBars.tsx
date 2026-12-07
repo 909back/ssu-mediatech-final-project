@@ -59,7 +59,7 @@ export function PenQuickBar({
             aria-pressed={on}
             title={c.label}
             onClick={() => onTool({ color: c.value, mode: 'pen' })}
-            className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-paper-2"
+            className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-paper-2"
           >
             <span
               className={cn(
