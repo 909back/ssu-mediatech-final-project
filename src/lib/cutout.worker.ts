@@ -3,10 +3,16 @@
  *
  * In:  { type: 'load' }  (prefetch, no reply on success)
  *      { type: 'segment', id, width, height, buffer: ArrayBuffer (RGBA) }
- * Out: { type: 'mask', id, buffer: ArrayBuffer (1 byte per pixel), device } or { type: 'error', id?, message }
+ * Out: { type: 'progress', loaded, total } while the model downloads (bytes, all files so far)
+ *      { type: 'mask', id, buffer: ArrayBuffer (1 byte per pixel), device } or { type: 'error', id?, message }
  *
  * Runs on WebGPU (fp16 weights, ~88 MB) when the GPU supports shader-f16, otherwise
- * on wasm (q8 weights, ~44 MB). If WebGPU fails to load, it falls back to wasm.
+ * on wasm (q8 weights, ~44 MB). If WebGPU fails to load or to run, it switches to wasm.
+ *
+ * Network: model files come from huggingface.co (briaai/RMBG-1.4); transformers.js
+ * loads the ONNX Runtime .mjs/.wasm from cdn.jsdelivr.net (see vite.config.ts).
+ * Model license: bria-rmbg-1.4, non-commercial use only
+ * (https://huggingface.co/briaai/RMBG-1.4). Commercial use needs a deal with BRIA.
  */
 import { AutoModel, AutoProcessor, RawImage } from '@huggingface/transformers'
 
@@ -29,11 +35,23 @@ async function hasWebGPUf16() {
 
 // RMBG-1.4 has no transformers.js pipeline; this is the model card's recipe.
 async function load(device: Device) {
+  const files = new Map<string, { loaded: number; total: number }>()
   const [model, processor] = await Promise.all([
     AutoModel.from_pretrained(MODEL, {
       config: { model_type: 'custom' } as never,
       device,
       dtype: device === 'webgpu' ? 'fp16' : 'q8',
+      progress_callback: (info: { status: string; file?: string; loaded?: number; total?: number }) => {
+        if (info.status !== 'progress' || !info.file) return
+        files.set(info.file, { loaded: info.loaded ?? 0, total: info.total ?? 0 })
+        let loaded = 0
+        let total = 0
+        for (const f of files.values()) {
+          loaded += f.loaded
+          total += f.total
+        }
+        ctx.postMessage({ type: 'progress', loaded, total })
+      },
     }),
     AutoProcessor.from_pretrained(MODEL, {
       config: {
@@ -75,10 +93,22 @@ ctx.onmessage = async (e) => {
   const msg = e.data
   const id = msg.type === 'segment' ? msg.id : undefined
   try {
-    const { run, device } = await loadSegmenter()
+    let { run, device } = await loadSegmenter()
     if (msg.type !== 'segment') return
     const rgb = new RawImage(new Uint8ClampedArray(msg.buffer), msg.width, msg.height, 4).rgb()
-    const mask = await run(rgb)
+    let mask: Uint8ClampedArray
+    try {
+      mask = await run(rgb)
+    } catch (err) {
+      if (device !== 'webgpu') throw err
+      // WebGPU loaded but failed to run (lost device, driver bug): use wasm from now on.
+      segmenter = load('wasm').catch((e) => {
+        segmenter = null
+        throw e
+      })
+      ;({ run, device } = await segmenter)
+      mask = await run(rgb)
+    }
     const buffer = mask.slice().buffer
     ctx.postMessage({ type: 'mask', id, buffer, device }, [buffer])
   } catch (err) {

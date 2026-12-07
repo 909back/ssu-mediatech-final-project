@@ -33,8 +33,8 @@ export default function StickerPanel({ onAdd }: Props) {
   const [result, setResult] = useState<CutoutResult | null>(null)
   const [busy, setBusy] = useState<false | 'open' | 'segment'>(false)
   const [photo, setPhoto] = useState<string | null>(null) // original shown while segmenting
-
-  useEffect(preloadSegmenter, [])
+  const [progress, setProgress] = useState<number | null>(null) // model download, 0..1
+  const skipRef = useRef<(() => void) | null>(null) // "단색 방식으로 지우기" during segmenting
 
   useEffect(() => {
     if (!prepared) return
@@ -61,14 +61,19 @@ export default function StickerPanel({ onAdd }: Props) {
     const url = URL.createObjectURL(file)
     setPhoto(url)
     setBusy('segment')
+    // The user can skip a slow first download and use the solid-color method instead.
+    const skipped = new Promise<'skip'>((resolve) => (skipRef.current = () => resolve('skip')))
     try {
-      prep = await segment(prep)
+      const r = await Promise.race([segment(prep, setProgress), skipped])
+      if (r !== 'skip') prep = r
     } catch {
       toast.error('배경 인식 모델을 불러오지 못해 단색 배경 방식으로 지웠어요')
     }
+    skipRef.current = null
     setPrepared(prep)
     setBusy(false)
     setPhoto(null)
+    setProgress(null)
     URL.revokeObjectURL(url)
   }
 
@@ -113,11 +118,24 @@ export default function StickerPanel({ onAdd }: Props) {
             </div>
             <p className="flex items-center justify-center gap-2 text-sm text-ink-2">
               <LoaderCircle aria-hidden className="size-4 animate-spin" />
-              배경 지우는 중…
+              {progress !== null && progress < 1
+                ? `배경 인식 모델 받는 중… ${Math.round(progress * 100)}%`
+                : '배경 지우는 중…'}
             </p>
+            <Button variant="ghost" size="sm" onClick={() => skipRef.current?.()}>
+              단색 배경 방식으로 지우기
+            </Button>
           </div>
         ) : !prepared ? (
-          <Button variant="outline" className="w-full" disabled={!!busy} onClick={() => fileRef.current?.click()}>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={!!busy}
+            onClick={() => {
+              preloadSegmenter() // downloads while the user picks a file
+              fileRef.current?.click()
+            }}
+          >
             <Upload />
             {busy === 'open' ? '여는 중' : '이미지 올리기'}
           </Button>
