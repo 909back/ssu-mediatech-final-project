@@ -483,9 +483,14 @@ export default function ShootScreen() {
 
           {/* Face filter toolbar, bottom center */}
           <div
-            className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-2"
+            className="absolute inset-x-0 bottom-4 z-20 flex flex-col items-center gap-2 px-2"
             onPointerUp={blurAfterPointer}
           >
+            {faceFilter !== 'none' && !shooting && (
+              <p className="rounded-full bg-card/90 px-3 py-1 text-sm font-medium text-ink shadow-(--shadow-card)">
+                얼굴 필터는 한 사람에게만 씌워져요
+              </p>
+            )}
             <ToggleGroup
               type="single"
               value={faceFilter}

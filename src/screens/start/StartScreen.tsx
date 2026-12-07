@@ -57,6 +57,24 @@ export default function StartScreen() {
     startRef.current?.focus({ preventScroll: true })
   }, [])
 
+  // Camera permission not decided yet: tell people the browser will ask (and what to press).
+  // Browsers without the Permissions API for camera get the hint too.
+  const [cameraPrompt, setCameraPrompt] = useState(false)
+  useEffect(() => {
+    let alive = true
+    navigator.permissions
+      ?.query({ name: 'camera' as PermissionName })
+      .then((p) => {
+        if (!alive) return
+        setCameraPrompt(p.state === 'prompt')
+        p.onchange = () => alive && setCameraPrompt(p.state === 'prompt')
+      })
+      .catch(() => alive && setCameraPrompt(true))
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const handleStart = useCallback(async () => {
     if (busy) return
     if (errorKind) setLastKind(errorKind)
@@ -141,6 +159,13 @@ export default function StartScreen() {
                 )}
                 {busy ? '카메라 준비 중' : '촬영 시작'}
               </Button>
+              {cameraPrompt && (
+                <p className="mt-4 text-base font-medium text-ink" aria-live="polite">
+                  {busy
+                    ? "브라우저에 뜬 카메라 창에서 '허용'을 눌러 주세요."
+                    : "누르면 카메라 사용을 묻는 창이 떠요. '허용'을 눌러 주세요."}
+                </p>
+              )}
               <p className="mt-5 flex items-center gap-2 text-[15px] text-ink-2">
                 <Lock aria-hidden className="size-4 shrink-0" />
                 사진은 이 브라우저에만 남고 어디에도 업로드되지 않아요.
