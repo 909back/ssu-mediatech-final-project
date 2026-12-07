@@ -11,6 +11,8 @@ import StartScreen from '@/screens/start/StartScreen'
 import { SCREENS, useApp, type Screen } from '@/store/useApp'
 import { asset } from '@/lib/utils'
 import { useLeaveGuard } from '@/hooks/useLeaveGuard'
+import KioskIdle from '@/components/shell/KioskIdle'
+import { isKiosk } from '@/lib/kiosk'
 
 const SCREEN_COMPONENTS: Record<Screen, ComponentType> = {
   start: StartScreen,
@@ -48,6 +50,7 @@ export default function App() {
       <AppShell screen={screen}>
         <Screen key={screen} />
       </AppShell>
+      {isKiosk() && <KioskIdle />}
       <Toaster position="bottom-center" />
     </TooltipProvider>
   )

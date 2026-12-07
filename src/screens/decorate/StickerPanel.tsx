@@ -15,6 +15,7 @@ import {
 import { PanelSection, UNSUPPORTED_MESSAGE } from './PanelSection'
 import { DEFAULT_STICKERS } from './defaultStickers'
 import { BUILTIN_STICKERS } from './stickers'
+import { isKiosk } from '@/lib/kiosk'
 
 interface Props {
   onAdd: (src: string, natural: { width: number; height: number }) => void
@@ -83,6 +84,9 @@ export default function StickerPanel({ onAdd }: Props) {
         </div>
       </PanelSection>
 
+      {/* Booth mode: no file picker on the shared laptop (it would open the operator's folders). */}
+      {!isKiosk() && (
+        <>
       <PanelSection title="내 사진으로 만들기">
         {!prepared ? (
           <Button variant="outline" className="w-full" disabled={busy} onClick={() => fileRef.current?.click()}>
@@ -142,6 +146,8 @@ export default function StickerPanel({ onAdd }: Props) {
           }}
         />
       </PanelSection>
+        </>
+      )}
 
     </div>
   )

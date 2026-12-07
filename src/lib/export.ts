@@ -24,6 +24,7 @@
  */
 import { composeLayout } from '@/lib/compose'
 import { createEncoder, encodeFrame } from '@/lib/gif-encode'
+import { isKiosk } from '@/lib/kiosk'
 
 /* Structural types so this file does not depend on store/layout typings. */
 type FrameSource = ImageBitmap | HTMLCanvasElement | HTMLImageElement | string
@@ -66,6 +67,7 @@ function canShareFile(file: File): boolean {
     typeof navigator.share === 'function' &&
     typeof navigator.canShare === 'function' &&
     window.matchMedia('(pointer: coarse)').matches &&
+    !isKiosk() && // booth laptop: the share sheet would show the operator's accounts
     navigator.canShare({ files: [file] })
   )
 }
