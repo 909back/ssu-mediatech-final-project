@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDownToLine, ArrowLeft, ArrowRight, ArrowUpToLine, Minus, Plus, RotateCcw, RotateCw, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -15,6 +15,7 @@ import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
 import { SAMPLE_SHOTS, makeSticker, restack } from './stickers'
 import { useBrowserBack } from '@/hooks/useLeaveGuard'
+import { useScrollFade } from '@/hooks/useScrollFade'
 
 const ZOOMS = [1, 1.5, 2, 3] as const
 
@@ -34,6 +35,8 @@ export default function DecorateScreen() {
   const decor = useApp((s) => s.decor)
   const goTo = useApp((s) => s.goTo)
   useBrowserBack(() => goTo('shoot'))
+  const panelScrollRef = useRef<HTMLDivElement>(null)
+  useScrollFade(panelScrollRef)
   const updateDecor = useApp((s) => s.updateDecor)
   const updateSticker = useApp((s) => s.updateSticker)
   const removeSticker = useApp((s) => s.removeSticker)
@@ -265,7 +268,7 @@ export default function DecorateScreen() {
               <TabsTrigger value="pen">펜</TabsTrigger>
             </TabsList>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-5">
+          <div ref={panelScrollRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1 pb-5">
             <TabsContent value="frame">
               <FramePanel shots={shots} layout={layout} eightShotMode={eightShotMode} decor={decor} />
             </TabsContent>
