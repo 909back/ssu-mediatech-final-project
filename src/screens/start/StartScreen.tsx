@@ -16,7 +16,6 @@ export default function StartScreen() {
   const cameraStatus = useApp((s) => s.cameraStatus)
 
   const [loading, setLoading] = useState(false)
-  const [modelFailed, setModelFailed] = useState(false)
   const [retrying, setRetrying] = useState(false)
 
   // Kept so the error view stays on screen (with a spinner) while a retry runs.
@@ -30,7 +29,7 @@ export default function StartScreen() {
 
   const busy = loading || cameraStatus === 'requesting'
   const errorKind: StartErrorKind | null =
-    CAMERA_ERRORS[cameraStatus] ?? (modelFailed ? 'model' : null)
+    CAMERA_ERRORS[cameraStatus] ?? null
 
   useEffect(() => {
     mounted.current = true
@@ -57,29 +56,37 @@ export default function StartScreen() {
     startRef.current?.focus({ preventScroll: true })
   }, [])
 
+  // Camera permission not decided yet: tell people the browser will ask (and what to press).
+  // Browsers without the Permissions API for camera get the hint too.
+  const [cameraPrompt, setCameraPrompt] = useState(false)
+  useEffect(() => {
+    let alive = true
+    navigator.permissions
+      ?.query({ name: 'camera' as PermissionName })
+      .then((p) => {
+        if (!alive) return
+        setCameraPrompt(p.state === 'prompt')
+        p.onchange = () => alive && setCameraPrompt(p.state === 'prompt')
+      })
+      .catch(() => alive && setCameraPrompt(true))
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const handleStart = useCallback(async () => {
     if (busy) return
     if (errorKind) setLastKind(errorKind)
     setRetrying(Boolean(errorKind))
-    setModelFailed(false)
     setLoading(true)
-    // Camera permission and the ml5 script load in parallel; the button shows progress meanwhile.
-    const [stream, ml5] = await Promise.all([
-      startCamera(),
-      loadMl5().catch((err) => {
-        console.warn('[start] ml5', err)
-        return null
-      }),
-    ])
+    // Only the camera is waited for. The ml5 script (large) keeps loading in the background;
+    // if it fails, the shoot screen says so and the button / Space still shoot.
+    loadMl5().catch((err) => console.warn('[start] ml5', err))
+    const stream = await startCamera()
     if (!mounted.current) return
     setLoading(false)
     setRetrying(false)
     if (!stream) return // cameraStatus in the store drives the error view
-    if (!ml5) {
-      setLastKind('model')
-      setModelFailed(true)
-      return
-    }
     goTo('frame')
   }, [busy, errorKind, goTo])
 
@@ -92,7 +99,7 @@ export default function StartScreen() {
       <div className="relative h-[440px] lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:w-[52%]">
         <img
           ref={heroRef}
-          src={asset('/brand/character.png')}
+          src={asset('/brand/character.webp')}
           alt="도토리를 안고 웃는 다람쥐"
           width={1013}
           height={1024}
@@ -101,7 +108,7 @@ export default function StartScreen() {
         />
         <img
           ref={stripRef}
-          src={asset('/brand/sample-strip.png')}
+          src={asset('/brand/sample-strip.webp')}
           alt="도토리 네컷 예시 사진"
           width={260}
           height={1024}
@@ -115,7 +122,7 @@ export default function StartScreen() {
         className="flex flex-col px-4 py-8 lg:absolute lg:inset-y-0 lg:right-[7%] lg:w-[44%] lg:max-w-[520px] lg:justify-center lg:p-0"
       >
         <h1 data-enter className="m-0 max-w-none">
-          <img src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
+          <img draggable={false} src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
         </h1>
         <p data-enter className="mt-6 text-xl text-ink-2">
           웹캠으로 찍고, 꾸미고, 저장해요.
@@ -141,6 +148,13 @@ export default function StartScreen() {
                 )}
                 {busy ? '카메라 준비 중' : '촬영 시작'}
               </Button>
+              {cameraPrompt && (
+                <p className="mt-4 text-base font-medium text-ink" aria-live="polite">
+                  {busy
+                    ? "브라우저에 뜬 카메라 창에서 '허용'을 눌러 주세요."
+                    : "누르면 카메라 사용을 묻는 창이 떠요. '허용'을 눌러 주세요."}
+                </p>
+              )}
               <p className="mt-5 flex items-center gap-2 text-[15px] text-ink-2">
                 <Lock aria-hidden className="size-4 shrink-0" />
                 사진은 이 브라우저에만 남고 어디에도 업로드되지 않아요.

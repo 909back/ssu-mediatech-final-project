@@ -3,15 +3,15 @@ import type { Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
 
 export const BUILTIN_STICKERS = [
-  { src: asset('/brand/character.png'), label: '도토리 캐릭터' },
-  { src: asset('/brand/face.png'), label: '도토리 얼굴' },
+  { src: asset('/brand/character.webp'), label: '도토리 캐릭터' },
+  { src: asset('/brand/face.webp'), label: '도토리 얼굴' },
 ]
 
 export const SAMPLE_SHOTS = [
-  asset('/brand/sample-cheeks.jpg'),
-  asset('/brand/sample-hug.jpg'),
-  asset('/brand/sample-vsign.jpg'),
-  asset('/brand/sample-wink.jpg'),
+  asset('/brand/sample-cheeks.webp'),
+  asset('/brand/sample-hug.webp'),
+  asset('/brand/sample-vsign.webp'),
+  asset('/brand/sample-wink.webp'),
 ]
 
 /** A new sticker about a third of the frame wide, near the middle of the photos. */

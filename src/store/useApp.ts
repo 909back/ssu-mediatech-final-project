@@ -74,6 +74,9 @@ export interface Decor {
   pen?: PenStroke[]
 }
 
+export const COUNTDOWN_OPTIONS = [3, 5, 10] as const
+export type CountdownSec = (typeof COUNTDOWN_OPTIONS)[number]
+
 export interface AppState {
   // --- flow ---
   screen: Screen
@@ -87,6 +90,8 @@ export interface AppState {
   shots: (Shot | null)[]
   faceFilter: FaceFilter
   gestureEnabled: boolean
+  /** seconds counted down before each shot */
+  countdownSec: CountdownSec
   // --- decorate ---
   decor: Decor
 
@@ -110,6 +115,7 @@ export interface AppActions {
   clearShots: () => void
   setFaceFilter: (filter: FaceFilter) => void
   setGestureEnabled: (on: boolean) => void
+  setCountdownSec: (sec: CountdownSec) => void
   /** Shallow-merge into decor, e.g. updateDecor({ frameColor: '#000' }). */
   updateDecor: (patch: Partial<Decor>) => void
   addSticker: (sticker: Sticker) => void
@@ -147,7 +153,9 @@ const initialState = (): AppState => ({
   eightShotMode: false,
   shots: emptyShots(DEFAULT_LAYOUT_ID, false),
   faceFilter: 'none',
-  gestureEnabled: true,
+  // Phones are held in the hand, so the palm gesture starts off there (the switch turns it on).
+  gestureEnabled: !(typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches),
+  countdownSec: 3,
   decor: initialDecor(),
 
 
@@ -181,6 +189,7 @@ export const useApp = create<AppStore>()((set, get) => ({
   clearShots: () => set((s) => ({ shots: emptyShots(s.layoutId, s.eightShotMode) })),
   setFaceFilter: (faceFilter) => set({ faceFilter }),
   setGestureEnabled: (gestureEnabled) => set({ gestureEnabled }),
+  setCountdownSec: (countdownSec) => set({ countdownSec }),
 
   updateDecor: (patch) => set((s) => ({ decor: { ...s.decor, ...patch } })),
   addSticker: (sticker) =>

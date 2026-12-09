@@ -5,12 +5,13 @@ import { Button } from '@/components/ui/button'
 import { LAYOUTS, cellRects, shotCount, type Layout, type LayoutId } from '@/lib/layouts'
 import { cn, asset } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
+import { useBrowserBack } from '@/hooks/useLeaveGuard'
 
 const SAMPLES = [
-  asset('/brand/sample-wink.jpg'),
-  asset('/brand/sample-cheeks.jpg'),
-  asset('/brand/sample-vsign.jpg'),
-  asset('/brand/sample-hug.jpg'),
+  asset('/brand/sample-wink.webp'),
+  asset('/brand/sample-cheeks.webp'),
+  asset('/brand/sample-vsign.webp'),
+  asset('/brand/sample-hug.webp'),
 ]
 
 /** Four choices: 2x4 appears twice, once with 4 shots (two identical strips) and once with 8. */
@@ -75,6 +76,7 @@ function FramePreview({ layout, eightShotMode, height, schematic = false }: Prev
           height={195}
           className="absolute left-1/2 h-auto w-[30%] -translate-x-1/2"
           style={{ bottom: `${((layout.footer * 0.3) / layout.height) * 100}%` }}
+          draggable={false}
         />
       )}
     </div>
@@ -83,6 +85,7 @@ function FramePreview({ layout, eightShotMode, height, schematic = false }: Prev
 
 export default function FrameScreen() {
   const goTo = useApp((s) => s.goTo)
+  useBrowserBack(() => goTo('start'))
   const storedLayoutId = useApp((s) => s.layoutId)
   const storedEight = useApp((s) => s.eightShotMode)
   const setLayout = useApp((s) => s.setLayout)

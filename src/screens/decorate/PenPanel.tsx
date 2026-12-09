@@ -17,7 +17,7 @@ interface Props {
   onClear: () => void
 }
 
-const selectedRing = 'ring-2 ring-ink ring-offset-2 ring-offset-paper'
+const selectedRing = 'ring-[3px] ring-brand-8 ring-offset-2 ring-offset-paper'
 
 export default function PenPanel({ tool, onTool, canUndo, canClear, onUndo, onClear }: Props) {
   const isPen = tool.mode === 'pen'
@@ -49,7 +49,7 @@ export default function PenPanel({ tool, onTool, canUndo, canClear, onUndo, onCl
       </PanelSection>
 
       <PanelSection title="색상">
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-3 p-1.5">
           {PEN_COLORS.map((c) => (
             <button
               key={c.value}

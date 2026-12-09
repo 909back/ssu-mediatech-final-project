@@ -15,10 +15,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { composeLayout } from '@/lib/compose'
-import { ExportError, exportGIF, exportPNG, exportWebM, type ExportShot } from '@/lib/export'
+import { ExportError, exportGIF, exportPNG, exportWebM, type ExportShot, type SaveResult } from '@/lib/export'
 import { getLayout } from '@/lib/layouts'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
+import { useBrowserBack } from '@/hooks/useLeaveGuard'
 
 type Kind = 'png' | 'gif' | 'webm'
 /** done stays true after a successful save so the button keeps showing it; clicking again saves again. */
@@ -44,6 +45,7 @@ export default function SaveScreen() {
   const shots = useApp((s) => s.shots) as ExportShot[]
   const decor = useApp((s) => s.decor)
   const goTo = useApp((s) => s.goTo)
+  useBrowserBack(() => goTo('decorate'))
   const reset = useApp((s) => s.reset)
   const layout = getLayout(layoutId)
   const reduceMotion = useReducedMotion()
@@ -84,18 +86,21 @@ export default function SaveScreen() {
     setJob(kind, { running: true, progress: 0 })
     const onProgress = (p: number) => setJob(kind, { progress: p })
     try {
+      let result: SaveResult
       if (kind === 'png') {
         const canvas =
           canvasRef.current ??
           (await composeLayout(shots as never, layout as never, decor as never, { eightShotMode }))
-        await exportPNG(canvas)
+        result = await exportPNG(canvas)
       } else if (kind === 'gif') {
-        await exportGIF(shots, layout, decor, { width: 400, fps: 10, seconds: 3, eightShotMode, onProgress })
+        result = await exportGIF(shots, layout, decor, { width: 400, fps: 10, seconds: 3, eightShotMode, onProgress })
       } else {
-        await exportWebM(shots, layout, decor, { seconds: 6, fps: 30, eightShotMode, onProgress })
+        result = await exportWebM(shots, layout, decor, { seconds: 6, fps: 30, eightShotMode, onProgress })
       }
+      if (result === 'cancelled') return
       setJob(kind, { done: true })
-      toast.success('저장했어요', { description: '다운로드 폴더를 확인해 주세요.' })
+      if (result === 'shared') toast.success('보냈어요')
+      else toast.success('다운로드 폴더에 저장했어요', { description: '파일 이름은 "도토리네컷"으로 시작해요.' })
     } catch (err) {
       toastError(err)
     } finally {

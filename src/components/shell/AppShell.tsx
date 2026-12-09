@@ -47,7 +47,7 @@ export default function AppShell({ screen, children }: { screen: Screen; childre
           aria-label="처음 화면으로"
           className="-mx-2 rounded-md px-2 py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
         >
-          <img src={asset('/brand/logo-horizontal.svg')} alt="" width={1039} height={293} className="h-9 w-auto" />
+          <img draggable={false} src={asset('/brand/logo-horizontal.svg')} alt="" width={1039} height={293} className="h-9 w-auto" />
         </button>
         {screen !== 'start' && (
           <div className="flex items-center gap-3">

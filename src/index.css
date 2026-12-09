@@ -132,3 +132,28 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Scroll boxes fade out at the bottom only while more content lies below
+   (data attribute set by useScrollFade). The ramp follows the "scrim" easing
+   curve so it has no visible band, and its length animates in and out. */
+@property --fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.scroll-fade {
+  --fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom,
+      black 0,
+      black calc(100% - var(--fade-bottom)),
+      rgb(0 0 0 / 0.738) calc(100% - var(--fade-bottom) * 0.81),
+      rgb(0 0 0 / 0.541) calc(100% - var(--fade-bottom) * 0.66),
+      rgb(0 0 0 / 0.382) calc(100% - var(--fade-bottom) * 0.53),
+      rgb(0 0 0 / 0.278) calc(100% - var(--fade-bottom) * 0.435),
+      rgb(0 0 0 / 0.194) calc(100% - var(--fade-bottom) * 0.35),
+      rgb(0 0 0 / 0.126) calc(100% - var(--fade-bottom) * 0.27),
+      rgb(0 0 0 / 0.075) calc(100% - var(--fade-bottom) * 0.198),
+      rgb(0 0 0 / 0.042) calc(100% - var(--fade-bottom) * 0.139),
+      rgb(0 0 0 / 0.021) calc(100% - var(--fade-bottom) * 0.09),
+      rgb(0 0 0 / 0.008) calc(100% - var(--fade-bottom) * 0.048),
+      rgb(0 0 0 / 0.002) calc(100% - var(--fade-bottom) * 0.018),
+      rgb(0 0 0 / 0) calc(100% - var(--fade-bottom) * 0));
+  transition: --fade-bottom 240ms ease-out;
+}
+.scroll-fade[data-fade-bottom='on'] { --fade-bottom: 72px; }

@@ -37,13 +37,13 @@ export default function FilterPanel({ firstShot, value }: { firstShot: ComposeSh
               onClick={() => updateDecor({ colorFilter: f.id })}
               className={cn(
                 'flex flex-col gap-2 rounded-lg p-2 text-left text-sm text-ink-2 transition-colors hover:bg-paper-3',
-                active && 'bg-paper-3 font-semibold text-foreground',
+                active && 'bg-brand-2 font-semibold text-brand-12 hover:bg-brand-2',
               )}
             >
-              <span
-                className={cn('block aspect-square w-full overflow-hidden rounded-md bg-paper-3', active && 'ring-2 ring-foreground')}
-              >
-                {thumbs[f.id] && <img src={thumbs[f.id]} alt="" className="size-full object-cover" />}
+              <span className="relative block aspect-square w-full overflow-hidden rounded-md bg-paper-3">
+                {thumbs[f.id] && <img draggable={false} src={thumbs[f.id]} alt="" className="size-full object-cover" />}
+                {/* Selection ring drawn inside the photo so it hugs its edge and corners. */}
+                {active && <span className="pointer-events-none absolute inset-0 rounded-md ring-[3px] ring-brand-8 ring-inset" />}
               </span>
               {f.label}
             </button>
