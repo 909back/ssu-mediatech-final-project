@@ -5,6 +5,7 @@ import { loadImage } from '@/lib/compose'
 import { cn } from '@/lib/utils'
 import type { Layout } from '@/lib/layouts'
 import type { Sticker } from '@/store/useApp'
+import { clamp } from './stickers'
 
 interface Props {
   sticker: Sticker
@@ -27,8 +28,6 @@ type Gesture =
   | { kind: 'move'; px: number; py: number; x: number; y: number }
   | { kind: 'scale'; cx: number; cy: number; dist: number; scale: number }
   | { kind: 'rotate'; cx: number; cy: number; angle: number; rotation: number }
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 export default function StickerItem({
   sticker,
@@ -135,7 +134,8 @@ export default function StickerItem({
   }
 
   return (
-    <div className="absolute top-0 left-0" style={frameStyle}>
+    // The selected sticker's handles sit above every other sticker, so they stay reachable (#14).
+    <div className="absolute top-0 left-0" style={selected ? { ...frameStyle, zIndex: 9999 } : frameStyle}>
       <div
         role="button"
         tabIndex={0}
@@ -162,7 +162,7 @@ export default function StickerItem({
             onPointerMove={onMove}
             onPointerUp={end}
             onPointerCancel={end}
-            className="absolute -top-11 left-1/2 flex size-7 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-foreground bg-background text-foreground shadow-sm"
+            className="absolute -top-11 left-1/2 flex size-7 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-foreground bg-background text-foreground shadow-sm before:absolute before:-inset-2 before:content-['']"
           >
             <RotateCw className="size-3.5" />
           </button>
@@ -174,7 +174,7 @@ export default function StickerItem({
             onPointerMove={onMove}
             onPointerUp={end}
             onPointerCancel={end}
-            className="absolute -right-3 -bottom-3 size-6 cursor-nwse-resize touch-none rounded-full border-2 border-foreground bg-background shadow-sm"
+            className="absolute -right-3 -bottom-3 size-6 cursor-nwse-resize touch-none rounded-full border-2 border-foreground bg-background shadow-sm before:absolute before:-inset-2.5 before:content-['']"
           />
         </>
       )}
