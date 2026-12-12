@@ -17,10 +17,13 @@ import {
   ArrowRight,
   Ban,
   Camera,
+  Cloud,
   Dog,
   Glasses,
   Heart,
   LoaderCircle,
+  RectangleGoggles,
+  Squirrel,
   VideoOff,
 } from 'lucide-react'
 import P5Canvas from '@/components/P5Canvas'
@@ -63,7 +66,10 @@ const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'none', label: '없음', Icon: Ban },
   { id: 'dog', label: '강아지', Icon: Dog },
   { id: 'glasses', label: '안경', Icon: Glasses },
+  { id: 'sunglasses', label: '선글라스', Icon: RectangleGoggles },
   { id: 'blush', label: '볼터치', Icon: Heart },
+  { id: 'sheep', label: '양', Icon: Cloud },
+  { id: 'squirrel', label: '다람쥐', Icon: Squirrel },
 ]
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -428,9 +434,9 @@ export default function ShootScreen() {
           {/* Shutter flash */}
           <div ref={flashRef} className="pointer-events-none absolute inset-0 bg-flash opacity-0" />
 
-          {/* Face filter toolbar, bottom center */}
+          {/* Face filter toolbar, bottom center. Narrow previews stack icon over label so all fit. */}
           <div
-            className="absolute inset-x-0 bottom-4 z-20 flex justify-center px-2"
+            className="@container absolute inset-x-0 bottom-4 z-20 flex justify-center px-2"
             onPointerUp={blurAfterPointer}
           >
             <ToggleGroup
@@ -439,13 +445,13 @@ export default function ShootScreen() {
               onValueChange={(v) => v && setFaceFilter(v as FaceFilterId)}
               aria-label="얼굴 필터"
               spacing={1}
-              className="max-w-full overflow-x-auto rounded-full bg-card p-1 shadow-(--shadow-card)"
+              className="max-w-full overflow-x-auto rounded-2xl bg-card p-1 shadow-(--shadow-card) @3xl:rounded-full"
             >
               {FILTERS.map(({ id, label, Icon }) => (
                 <ToggleGroupItem
                   key={id}
                   value={id}
-                  className="h-10 rounded-full px-4 text-ink-2 hover:bg-paper-2 hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-paper"
+                  className="h-12 flex-col gap-1 rounded-xl px-1 text-[11px] text-ink-2 @md:px-3 hover:bg-paper-2 hover:text-ink data-[state=on]:bg-ink data-[state=on]:text-paper @3xl:h-10 @3xl:flex-row @3xl:gap-2 @3xl:rounded-full @3xl:px-4 @3xl:text-sm"
                 >
                   {faceFilter === id && id !== 'none' && faceStatus === 'loading' ? (
                     <LoaderCircle className="animate-spin" />

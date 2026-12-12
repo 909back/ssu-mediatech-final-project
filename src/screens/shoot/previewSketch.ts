@@ -15,7 +15,6 @@ import {
   drawFaceFilter,
   faceAnchors,
   lerpAnchors,
-  readFilterPalette,
   type FaceAnchors,
   type FaceFilterId,
   type Keypoint,
@@ -43,6 +42,9 @@ export type PreviewProps = {
 /** A face older than this is treated as gone (filter hides). */
 const FACE_TIMEOUT_MS = 600
 
+/** Canvas color until the camera delivers frames (gray-12; p5 cannot read the oklch token). */
+const WAITING_COLOR = '#1e1f24'
+
 /** The <canvas> p5 draws into. */
 export function sketchCanvas(p: p5): HTMLCanvasElement {
   return (p as unknown as { canvas: HTMLCanvasElement }).canvas
@@ -50,7 +52,6 @@ export function sketchCanvas(p: p5): HTMLCanvasElement {
 
 export const previewSketch: Sketch<PreviewProps> = (p, propsRef) => {
   const props = () => propsRef.current
-  let palette = readFilterPalette()
   let smooth: FaceAnchors | null = null
 
   p.setup = () => {
@@ -58,7 +59,6 @@ export const previewSketch: Sketch<PreviewProps> = (p, propsRef) => {
     p.pixelDensity(1) // the preview is already big; 2x would halve the fps
     p.createCanvas(Math.max(1, width), Math.max(1, height))
     p.frameRate(30)
-    palette = readFilterPalette()
   }
 
   p.draw = () => {
@@ -73,7 +73,7 @@ export const previewSketch: Sketch<PreviewProps> = (p, propsRef) => {
     const H = p.height
     const video = videoRef.current
     if (!video || video.readyState < 2 || !video.videoWidth) {
-      p.background(palette.frame)
+      p.background(WAITING_COLOR)
       return
     }
 
@@ -102,7 +102,7 @@ export const previewSketch: Sketch<PreviewProps> = (p, propsRef) => {
       }))
       if (target) {
         smooth = lerpAnchors(smooth, target, 0.4)
-        drawFaceFilter(p, filter, smooth, palette)
+        drawFaceFilter(p, filter, smooth)
       }
     } else {
       smooth = null
