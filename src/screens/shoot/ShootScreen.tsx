@@ -76,6 +76,9 @@ const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'squirrel', label: '다람쥐', Icon: Squirrel },
 ]
 
+/** Dev only: ?badge=pose or ?badge=count holds the on-preview badge still over a sample photo, for design renders. */
+const DEV_BADGE = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('badge') : null
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Fit a box of `aspect` (w/h) inside `box`. */
@@ -134,11 +137,11 @@ export default function ShootScreen() {
 
   // --- session state ---
   const [shooting, setShooting] = useState(false)
-  const [count, setCount] = useState<number | null>(null)
+  const [count, setCount] = useState<number | null>(DEV_BADGE === 'count' ? 3 : null)
   /** 1-based number of the shot being counted down / just taken, for the on-preview label. */
-  const [shotNo, setShotNo] = useState<number | null>(null)
+  const [shotNo, setShotNo] = useState<number | null>(DEV_BADGE ? 1 : null)
   /** Between two shots of one session: "포즈 바꿔요". */
-  const [between, setBetween] = useState(false)
+  const [between, setBetween] = useState(DEV_BADGE === 'pose')
   /** Text for the one screen-reader live region (stays mounted, only its text changes). */
   const [announce, setAnnounce] = useState('')
   const [selectedCell, setSelectedCell] = useState<number | null>(null)
@@ -436,7 +439,11 @@ export default function ShootScreen() {
             hint="손바닥을 펴 보세요"
           />
 
-          {!cameraReady && <CameraState status={cameraStatus} onRetry={retry} />}
+          {DEV_BADGE ? (
+            <img src={asset('/brand/sample-vsign.webp')} alt="" className="absolute inset-0 size-full object-cover" />
+          ) : (
+            !cameraReady && <CameraState status={cameraStatus} onRetry={retry} />
+          )}
 
           {/* Gesture control, top right */}
           <div className="absolute top-2 right-2 z-20 lg:top-4 lg:right-4" onPointerUp={blurAfterPointer}>
