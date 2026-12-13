@@ -96,17 +96,29 @@ describe('mid-tone backgrounds pick the ink with more contrast', () => {
 })
 
 describe('fitFooterText', () => {
-  const measure = (s: string, _f: 'serif' | 'sans', size: number) => [...s].length * size * 0.6
-  it('empty text gives the default two lines', () =>
-    expect(fitFooterText('  ', 300, measure)).toEqual({ lines: ['remember us', 'just like this'], font: 'serif', size: 27 }))
+  const measure = (s: string, size: number) => [...s].length * size * 0.6
+  // Gowun Batang-like advances: a Hangul syllable is about 1em, a space about 0.3em
+  const measureKo = (s: string, size: number) => [...s].reduce((w, ch) => w + (/\s/.test(ch) ? 0.3 : /[가-힣]/.test(ch) ? 1 : 0.6), 0) * size
+  it('empty text gives the default line, one line at 24', () =>
+    expect(fitFooterText('  ', 300, measure)).toEqual({ lines: ['오늘의 우리를 남겨요'], size: 24 }))
+  it.each(CASES)('%s eight=%s: the default line fits on one line, at 22 or more', (id, eight) => {
+    const g = simpleGeometry(getLayout(id), eight, 0.81)
+    g.footerText.forEach((box, i) => {
+      const s = g.strips[i].scale
+      const r = fitFooterText('', box.w, measureKo, s)
+      expect(r.lines).toEqual(['오늘의 우리를 남겨요'])
+      expect(r.size).toBeGreaterThanOrEqual(22 * s)
+      expect(measureKo(r.lines[0], r.size)).toBeLessThanOrEqual(box.w)
+    })
+  })
   it('short text stays one line at full size', () =>
-    expect(fitFooterText('우리 첫 네컷', 300, measure)).toMatchObject({ lines: ['우리 첫 네컷'], size: 27 }))
+    expect(fitFooterText('우리 첫 네컷', 300, measure)).toMatchObject({ lines: ['우리 첫 네컷'], size: 24 }))
   it('long text shrinks, then wraps, then ellipsizes, never wider than maxW', () => {
     for (const t of ['숭실대 미디어앤테크 기말 프로젝트 촬영', 'AAAAAAAAAAAAAAAAAAAA', '🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️']) {
       const r = fitFooterText(t, 200, measure)
       expect(r.size).toBeGreaterThanOrEqual(16)
       expect(r.lines.length).toBeLessThanOrEqual(2)
-      for (const l of r.lines) expect(measure(l, 'sans', r.size)).toBeLessThanOrEqual(200)
+      for (const l of r.lines) expect(measure(l, r.size)).toBeLessThanOrEqual(200)
     }
   })
   it('text too long for two lines ends with an ellipsis', () => {

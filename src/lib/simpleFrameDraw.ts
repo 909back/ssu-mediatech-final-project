@@ -4,7 +4,7 @@
  * passes its image helpers in, so this file does not import compose.ts.
  */
 import type { Layout } from '@/lib/layouts'
-import { fitFooterText, simpleGeometry, type CopyFont, type PoseId, type SimpleGeometry, type SimpleStyle } from '@/lib/simpleFrame'
+import { fitFooterText, simpleGeometry, type PoseId, type SimpleGeometry, type SimpleStyle } from '@/lib/simpleFrame'
 import { asset } from '@/lib/utils'
 import type { Decor } from '@/store/useApp'
 
@@ -29,8 +29,7 @@ const FONT = {
   date: (s: number) => `400 ${15 * s}px "DM Mono", monospace`,
   word: (s: number) => `400 ${40 * s}px "Outfit", sans-serif`,
   small: (s: number) => `400 ${12 * s}px "Outfit", sans-serif`,
-  copy: (f: CopyFont, size: number) =>
-    f === 'serif' ? `italic 400 ${size}px "Instrument Serif", serif` : `500 ${size}px "Pretendard Variable", Pretendard, sans-serif`,
+  copy: (size: number) => `400 ${size}px "Gowun Batang", "Pretendard Variable", Pretendard, serif`,
 }
 
 function formatDate(d: Date) {
@@ -135,8 +134,8 @@ export async function drawSimpleOverlay(
 
     // footer copy
     const box = g.footerText[i]
-    const measure = (text: string, f: CopyFont, size: number) => {
-      spaced(ctx, FONT.copy(f, size), 0)
+    const measure = (text: string, size: number) => {
+      spaced(ctx, FONT.copy(size), 0)
       return ctx.measureText(text).width
     }
     const copy = fitFooterText(decor.text ?? '', box.w, measure, s)
@@ -145,7 +144,7 @@ export async function drawSimpleOverlay(
     const blockH = lh * (copy.lines.length - 1) + copy.size + 10 * s + smallH
     let y = box.y + (box.h - blockH) / 2
     ctx.fillStyle = style.ink
-    spaced(ctx, FONT.copy(copy.font, copy.size), 0)
+    spaced(ctx, FONT.copy(copy.size), 0)
     copy.lines.forEach((line, n) => ctx.fillText(line, x0, y + n * lh))
     y += lh * (copy.lines.length - 1) + copy.size + 10 * s
     ctx.fillStyle = style.soft

@@ -175,15 +175,14 @@ export function simpleStyle(frameColor: string, bgLuminance?: number): SimpleSty
 
 /* --------------------------------------------------------- footer copy -- */
 
-export type CopyFont = 'serif' | 'sans'
+/** Footer copy is always set in Gowun Batang; the size is what fitting decides. */
 export interface FooterLines {
   lines: string[]
-  font: CopyFont
   size: number
 }
-export type MeasureText = (s: string, font: CopyFont, size: number) => number
+export type MeasureText = (s: string, size: number) => number
 
-export const DEFAULT_COPY = ['remember us', 'just like this']
+export const DEFAULT_COPY = '오늘의 우리를 남겨요'
 
 const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((g) => g.segment)
 
@@ -195,19 +194,18 @@ function fitCount(parts: string[], fits: (s: string) => boolean) {
 }
 
 /**
- * User copy for the footer: one line, shrinking from 27 to 16 (times scale),
- * then two lines at 16, then an ellipsis. Empty copy gives the default two lines.
+ * Footer copy: one line, shrinking from 24 to 16 (times scale), then two lines
+ * at 16, then an ellipsis. Empty copy gives the default line.
  */
 export function fitFooterText(text: string, maxW: number, measure: MeasureText, scale = 1): FooterLines {
-  const t = text.trim()
-  if (!t) return { lines: DEFAULT_COPY, font: 'serif', size: 27 * scale }
-  const max = 27 * scale
+  const t = text.trim() || DEFAULT_COPY
+  const max = 24 * scale
   const min = 16 * scale
   for (let size = max; size >= min; size -= scale) {
-    if (measure(t, 'sans', size) <= maxW) return { lines: [t], font: 'sans', size }
+    if (measure(t, size) <= maxW) return { lines: [t], size }
   }
   const size = min
-  const fits = (s: string) => measure(s, 'sans', size) <= maxW
+  const fits = (s: string) => measure(s, size) <= maxW
 
   // Prefer a break at a space where both halves fit, the most balanced one.
   const words = t.split(/\s+/)
@@ -219,16 +217,16 @@ export function fitFooterText(text: string, maxW: number, measure: MeasureText, 
       if (!best || Math.abs(a.length - b.length) < Math.abs(best[0].length - best[1].length)) best = [a, b]
     }
   }
-  if (best) return { lines: best, font: 'sans', size }
+  if (best) return { lines: best, size }
 
   // Otherwise break by grapheme, and ellipsize the second line if it still overflows.
   const parts = graphemes(t)
   const n1 = Math.max(1, fitCount(parts, fits))
   const first = parts.slice(0, n1).join('').trimEnd()
   const rest = parts.slice(n1).join('').trimStart()
-  if (!rest) return { lines: [first], font: 'sans', size }
-  if (fits(rest)) return { lines: [first, rest], font: 'sans', size }
+  if (!rest) return { lines: [first], size }
+  if (fits(rest)) return { lines: [first, rest], size }
   const restParts = graphemes(rest)
   const n2 = fitCount(restParts, (s) => fits(`${s}…`))
-  return { lines: [first, `${restParts.slice(0, n2).join('').trimEnd()}…`], font: 'sans', size }
+  return { lines: [first, `${restParts.slice(0, n2).join('').trimEnd()}…`], size }
 }
