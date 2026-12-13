@@ -56,11 +56,12 @@ export function loadHandPose(): Promise<Ml5Detector<HandPrediction>> {
 // Keypoint order of the MediaPipe hand model used by ml5.
 const WRIST = 0
 const FINGERS = {
-  index: { pip: 6, tip: 8 },
-  middle: { pip: 10, tip: 12 },
-  ring: { pip: 14, tip: 16 },
-  pinky: { pip: 18, tip: 20 },
+  index: { mcp: 5, pip: 6, tip: 8 },
+  middle: { mcp: 9, pip: 10, tip: 12 },
+  ring: { mcp: 13, pip: 14, tip: 16 },
+  pinky: { mcp: 17, pip: 18, tip: 20 },
 }
+const THUMB = { ip: 3, tip: 4 }
 type Finger = keyof typeof FINGERS
 
 const dist = (a: Keypoint, b: Keypoint) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -102,10 +103,96 @@ export function isVSign(hand: HandPrediction): boolean {
   )
 }
 
-/** Open palm: all four fingers straight. */
+/**
+ * Fully straight finger, stricter than isFingerExtended:
+ *   - no bend at the middle joint: knuckle -> tip is almost the sum of its two parts
+ *   - not folded at the knuckle: the tip reaches well past the knuckle, seen from the wrist
+ * A half-curled finger or one folded down at the knuckle passes the loose test but not this one.
+ */
+function isFingerStraight(hand: HandPrediction, finger: Finger): boolean {
+  const k = hand.keypoints
+  const { mcp, pip, tip } = FINGERS[finger]
+  const straight = dist(k[mcp], k[tip]) > (dist(k[mcp], k[pip]) + dist(k[pip], k[tip])) * 0.9
+  const reaches = dist(k[tip], k[WRIST]) > dist(k[mcp], k[WRIST]) * 1.4
+  return straight && reaches
+}
+
+/** Thumb held out: its tip is farther from the pinky knuckle than its own joint (not tucked over the palm). */
+function isThumbOpen(hand: HandPrediction): boolean {
+  const k = hand.keypoints
+  const pinkyBase = k[FINGERS.pinky.mcp]
+  return dist(k[THUMB.tip], pinkyBase) > dist(k[THUMB.ip], pinkyBase)
+}
+
+/**
+ * Palm turned to the camera, not edge-on: seen from the side the four knuckles
+ * stack into a line, so the index-to-pinky knuckle span shrinks next to the palm
+ * length (about 0.7 to 0.9 facing the camera, under 0.3 edge-on). 0.42 still lets
+ * a hand turned about 50 degrees through.
+ */
+function isPalmFacing(hand: HandPrediction): boolean {
+  const k = hand.keypoints
+  return dist(k[FINGERS.index.mcp], k[FINGERS.pinky.mcp]) > palmSize(hand) * 0.42
+}
+
+/**
+ * Open palm: palm to the camera, all four fingers fully straight and the thumb out.
+ * Three fingers up (pinky held down by the thumb, or ring half bent) does not count,
+ * nor does the edge of a flat hand.
+ */
 export function isOpenPalm(hand: HandPrediction): boolean {
   if (!hand?.keypoints || hand.keypoints.length < 21) return false
-  return (Object.keys(FINGERS) as Finger[]).every((f) => isFingerExtended(hand, f))
+  return (
+    isPalmFacing(hand) &&
+    (Object.keys(FINGERS) as Finger[]).every((f) => isFingerExtended(hand, f) && isFingerStraight(hand, f)) &&
+    isThumbOpen(hand)
+  )
+}
+
+/* ------------------------------------------------- whose hand, how still -- */
+
+/** Palm centre: wrist and the four knuckles. */
+function palmCentre(hand: HandPrediction): Keypoint {
+  const pts = [WRIST, 5, 9, 13, 17].map((i) => hand.keypoints[i])
+  return { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length }
+}
+
+/**
+ * The hand belongs to someone at the booth, not a person walking past behind:
+ * its palm (wrist to middle knuckle) is at least `minShare` of the frame width.
+ */
+export function isNearHand(hand: HandPrediction, frameWidth: number, minShare = 0.05): boolean {
+  if (!hand?.keypoints || hand.keypoints.length < 21 || frameWidth <= 0) return false
+  return palmSize(hand) >= frameWidth * minShare
+}
+
+export interface SteadyTracker {
+  /** False while the hand is moving (waving); call once per detection. */
+  update(hand: HandPrediction | null): boolean
+  reset(): void
+}
+
+/**
+ * A waving hand is not a held palm. Between two detections the palm centre may
+ * move at most `maxMove` x palm size (rotation-free, works at any distance).
+ */
+export function createSteadyTracker(maxMove = 0.35): SteadyTracker {
+  let last: Keypoint | null = null
+  return {
+    update(hand) {
+      if (!hand?.keypoints || hand.keypoints.length < 21) {
+        last = null
+        return false
+      }
+      const c = palmCentre(hand)
+      const moved = last ? dist(c, last) : 0
+      last = c
+      return moved <= palmSize(hand) * maxMove
+    },
+    reset() {
+      last = null
+    },
+  }
 }
 
 /* --------------------------------------------------------- hold timer -- */

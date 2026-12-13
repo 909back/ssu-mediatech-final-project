@@ -110,10 +110,10 @@ it('palette matches the approved eight', () =>
   ]))
 
 describe('frame tab presets', () => {
-  it('theme cards: two simple presets first, then the four old themes', () =>
+  it('theme cards: two simple presets first, then the three illustrated themes', () =>
     expect(THEME_CARDS.map((c) => [c.label, c.theme, c.frameColor])).toEqual([
       ['숲 초록', 'basic', '#3e5442'], ['크림', 'basic', '#f6efe4'],
-      ['도토리 숲', 'forest', undefined], ['숭실대 캠퍼스', 'campus', undefined], ['레트로 픽셀', 'retro', undefined], ['가을 낙엽', 'autumn', undefined],
+      ['도토리 숲', 'forest', undefined], ['숭실대 캠퍼스', 'campus', undefined], ['가을 낙엽', 'autumn', undefined],
     ]))
   it('new sessions start on forest green', () =>
     expect(useApp.getState().decor).toMatchObject({ theme: 'basic', frameColor: '#3e5442' }))

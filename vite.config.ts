@@ -41,8 +41,20 @@ function seo(): Plugin {
   }
 }
 
+// onnxruntime-web (via transformers.js) points at its 26 MB wasm with new URL(), so
+// Vite copies it into dist. transformers.js loads it from jsDelivr at runtime instead,
+// and Cloudflare rejects any asset over 25 MiB, so drop the unused copy.
+function dropOrtWasm(): Plugin {
+  return {
+    name: 'drop-ort-wasm',
+    generateBundle(_, bundle) {
+      for (const name of Object.keys(bundle)) if (/ort-wasm.*\.wasm$/.test(name)) delete bundle[name]
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), seo()],
+  plugins: [react(), tailwindcss(), seo(), dropOrtWasm()],
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },

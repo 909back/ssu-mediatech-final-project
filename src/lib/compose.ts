@@ -89,8 +89,8 @@ function frameArtSrc(L: Layout, theme: string) {
   return { src: asset(`/frames/${theme}-${size}.webp`), inset: FRAME_ART_INSET[size] }
 }
 
-const CHARACTER = asset('/brand/character.png')
-const FACE = asset('/brand/face.png')
+const CHARACTER = asset('/brand/character.webp')
+const FACE = asset('/brand/face.webp')
 const WORDMARK = asset('/brand/wordmark.svg')
 const WORDMARK_RATIO = 687 / 195
 const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'
@@ -424,8 +424,25 @@ interface BgEntry {
 }
 const bgCache: BgEntry[] = []
 
+/**
+ * Short stand-in for a (possibly multi-MB) dataURL in cache keys: length plus
+ * an FNV-1a hash of about 4k evenly spaced characters. Building and comparing
+ * the full string on every GIF/WebM frame costs more than the hash.
+ */
+function srcKey(src: string | null | undefined) {
+  if (!src) return ''
+  if (src.length <= 256) return src
+  const step = Math.max(1, Math.floor(src.length / 4096))
+  let h = 0x811c9dc5
+  for (let i = 0; i < src.length; i += step) h = Math.imul(h ^ src.charCodeAt(i), 0x01000193)
+  return `${src.length}:${(h >>> 0).toString(36)}`
+}
+
 async function background(L: Layout, decor: Decor, scale: number): Promise<BgEntry> {
-  const key = [L.id, L.width, L.height, scale, decor.theme, decor.frameColor, decor.bgImage ?? ''].join('|')
+  // frameColor shows only on 'basic' without a background photo; leaving it out
+  // of the other keys keeps their entries when the color picker moves.
+  const color = !decor.bgImage && decor.theme === 'basic' ? decor.frameColor : ''
+  const key = [L.id, L.width, L.height, scale, decor.theme, color, srcKey(decor.bgImage)].join('|')
   const hit = bgCache.find((e) => e.key === key)
   if (hit) return hit
   const canvas = newCanvas(L.width * scale, L.height * scale)
@@ -472,11 +489,79 @@ function formatDate(d: Date) {
   return `${d.getFullYear()}.${mm}.${dd}`
 }
 
+/** Split into user-visible characters, so an emoji is never cut in half. */
+function chars(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return Array.from(new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(text), (s) => s.segment)
+  }
+  return Array.from(text)
+}
+
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   if (ctx.measureText(text).width <= maxW) return text
-  let t = text
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1)
-  return `${t}…`
+  const cs = chars(text)
+  while (cs.length > 1 && ctx.measureText(`${cs.join('')}…`).width > maxW) cs.pop()
+  return `${cs.join('')}…`
+}
+
+/** Two-line splits at a space, the one nearest the middle first. */
+function spaceSplits(text: string): [string, string][] {
+  const cs = chars(text)
+  const mid = cs.length / 2
+  return cs
+    .map((c, i) => (c === ' ' ? i : -1))
+    .filter((i) => i > 0 && i < cs.length - 1)
+    .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))
+    .map((i) => [cs.slice(0, i).join('').trim(), cs.slice(i + 1).join('').trim()])
+}
+
+/** Two-line split at the middle character. Korean may break between any syllables. */
+function middleSplit(text: string): [string, string] {
+  const cs = chars(text)
+  const cut = Math.ceil(cs.length / 2)
+  return [cs.slice(0, cut).join('').trim(), cs.slice(cut).join('').trim()]
+}
+
+/**
+ * Fit the footer phrase into maxW: shrink it on one line first, then use two
+ * lines, and only cut it with "…" as a last resort. The 1x4 footer leaves
+ * about 250 px between the corner art, which holds ~6 Korean characters at the
+ * full 38 px, so a 20-character phrase needs both steps.
+ *
+ * Two lines break at a space when one fits, else at the middle character, so
+ * a space near one end ("우리 미디어앤테크기말프로젝트") does not leave one
+ * long line that has to be cut.
+ */
+function fitFooterText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  f: number,
+): { size: number; lines: string[] } {
+  const font = (size: number) => `700 ${size}px ${FONT}`
+  // Integer steps: subtracting 2 * f each time drifts and can skip the last size.
+  for (let s = 38; s >= 28; s -= 2) {
+    ctx.font = font(s * f)
+    if (ctx.measureText(text).width <= maxW) return { size: s * f, lines: [text] }
+  }
+  for (const two of [...spaceSplits(text), middleSplit(text)]) {
+    for (let s = 30; s >= 24; s -= 2) {
+      ctx.font = font(s * f)
+      if (two.every((l) => ctx.measureText(l).width <= maxW)) return { size: s * f, lines: two }
+    }
+  }
+  // Too long even at the smallest size: fill the first line, cut only the second.
+  const size = 24 * f
+  ctx.font = font(size)
+  const cs = chars(text)
+  let n = 1
+  while (n < cs.length && ctx.measureText(cs.slice(0, n + 1).join('')).width <= maxW) n++
+  return { size, lines: [cs.slice(0, n).join('').trim(), fitText(ctx, cs.slice(n).join('').trim(), maxW)] }
+}
+
+/** Width the footer phrase may use on this layout and background. */
+function footerTextWidth(L: Layout, sideInset: number) {
+  return L.width - 2 * Math.max(L.pad, sideInset + L.pad * 0.4)
 }
 
 async function drawFooter(
@@ -488,7 +573,7 @@ async function drawFooter(
   date: Date,
 ) {
   const f = L.footer / 200
-  const maxW = L.width - 2 * Math.max(L.pad, sideInset + L.pad * 0.4)
+  const maxW = footerTextWidth(L, sideInset)
   const items: { h: number; draw: (y: number) => void | Promise<void> }[] = []
 
   const sample = (x: number, y: number, w: number, h: number) =>
@@ -496,15 +581,18 @@ async function drawFooter(
 
   const text = decor.text?.trim()
   if (text) {
-    const size = 38 * f
+    const { size, lines } = fitFooterText(ctx, text, maxW, f)
+    const lineH = size * 1.2
     items.push({
-      h: size * 1.2,
+      h: lineH * lines.length,
       draw: (y) => {
         ctx.font = `700 ${size}px ${FONT}`
-        const t = fitText(ctx, text, maxW)
-        const w = ctx.measureText(t).width
-        ctx.fillStyle = inkFor(sample(L.width / 2 - w / 2, y, w, size * 1.2))
-        ctx.fillText(t, L.width / 2, y + size * 0.6)
+        lines.forEach((t, i) => {
+          const ly = y + i * lineH
+          const w = ctx.measureText(t).width
+          ctx.fillStyle = inkFor(sample(L.width / 2 - w / 2, ly, w, lineH))
+          ctx.fillText(t, L.width / 2, ly + size * 0.6)
+        })
       },
     })
   }

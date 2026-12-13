@@ -10,6 +10,9 @@ import ShootScreen from '@/screens/shoot/ShootScreen'
 import StartScreen from '@/screens/start/StartScreen'
 import { SCREENS, useApp, type Screen } from '@/store/useApp'
 import { asset } from '@/lib/utils'
+import { useLeaveGuard } from '@/hooks/useLeaveGuard'
+import KioskIdle from '@/components/shell/KioskIdle'
+import { isKiosk } from '@/lib/kiosk'
 
 const SCREEN_COMPONENTS: Record<Screen, ComponentType> = {
   start: StartScreen,
@@ -26,7 +29,7 @@ if (import.meta.env.DEV) {
   const params = new URLSearchParams(window.location.search)
   const screen = params.get('screen') as Screen | null
   if (screen && (screen === 'guide' || (SCREENS as readonly string[]).includes(screen))) {
-    const samples = [asset('/brand/sample-wink.jpg'), asset('/brand/sample-cheeks.jpg'), asset('/brand/sample-vsign.jpg'), asset('/brand/sample-hug.jpg')]
+    const samples = [asset('/brand/sample-wink.webp'), asset('/brand/sample-cheeks.webp'), asset('/brand/sample-vsign.webp'), asset('/brand/sample-hug.webp')]
     const store = useApp.getState()
     const layout = params.get('layout')
     if (layout === '1x4' || layout === '2x3' || layout === '2x4') store.setLayout(layout)
@@ -41,11 +44,13 @@ if (import.meta.env.DEV) {
 export default function App() {
   const screen = useApp((s) => s.screen)
   const Screen = SCREEN_COMPONENTS[screen] ?? StartScreen
+  useLeaveGuard()
   return (
     <TooltipProvider>
       <AppShell screen={screen}>
         <Screen key={screen} />
       </AppShell>
+      {isKiosk() && <KioskIdle />}
       <Toaster position="bottom-center" />
     </TooltipProvider>
   )

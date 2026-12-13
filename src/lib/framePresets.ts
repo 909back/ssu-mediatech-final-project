@@ -21,6 +21,5 @@ export const THEME_CARDS: { key: string; label: string; theme: ThemeId; frameCol
   { key: 'cream', label: '크림', theme: 'basic', frameColor: '#f6efe4' },
   { key: 'forest', label: '도토리 숲', theme: 'forest' },
   { key: 'campus', label: '숭실대 캠퍼스', theme: 'campus' },
-  { key: 'retro', label: '레트로 픽셀', theme: 'retro' },
   { key: 'autumn', label: '가을 낙엽', theme: 'autumn' },
 ]
