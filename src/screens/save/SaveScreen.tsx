@@ -64,7 +64,7 @@ export default function SaveScreen() {
   const [stripUrl, setStripUrl] = useState<string | null>(null)
   const [jobs, setJobs] = useState<Record<Kind, JobState>>({ png: IDLE, gif: IDLE, webm: IDLE })
   const [confirmOpen, setConfirmOpen] = useState(false)
-  // The share button only shows where the share sheet takes files; elsewhere it would just fail.
+  // Computers only: on phones the save buttons already open the share sheet, and where the sheet takes no files it would just fail.
   const [canShare] = useState(canShareImages)
   // Made ahead with the preview so the click can open the share sheet at once.
   const [pngFile, setPngFile] = useState<File | null>(null)

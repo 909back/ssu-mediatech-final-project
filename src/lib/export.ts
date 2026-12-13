@@ -61,12 +61,15 @@ export function exportFilename(ext: string, date = new Date()): string {
 /** shared: went to the share sheet · downloaded: saved as a file · cancelled: share sheet closed. */
 export type SaveResult = 'shared' | 'downloaded' | 'cancelled'
 
+/** Phones and tablets: their save buttons already open the share sheet. */
+const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches
+
 /** Phones and tablets: the share sheet is the way into Photos. Desktops keep a plain download. */
 function canShareFile(file: File): boolean {
   return (
     typeof navigator.share === 'function' &&
     typeof navigator.canShare === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches &&
+    isTouchDevice() &&
     !isKiosk() && // booth laptop: the share sheet would show the operator's accounts
     navigator.canShare({ files: [file] })
   )
@@ -88,12 +91,18 @@ async function saveBlob(blob: Blob, filename: string): Promise<SaveResult> {
 }
 
 /**
- * True when this browser can hand an image file to the OS share sheet
- * (most phones, Safari and Chrome on Mac). False in booth mode, where the
- * sheet would show the operator's accounts.
+ * True on a computer that can hand an image file to the OS share sheet
+ * (Safari and Chrome on Mac, Chrome on Windows). False on phones and tablets,
+ * where saving already opens the sheet, and in booth mode, where the sheet
+ * would show the operator's accounts.
  */
 export function canShareImages(): boolean {
-  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || isKiosk()) {
+  if (
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function' ||
+    isTouchDevice() ||
+    isKiosk()
+  ) {
     return false
   }
   try {
