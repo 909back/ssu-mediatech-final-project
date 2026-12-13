@@ -141,23 +141,60 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
 /** Small renders of each theme with the user's own photos. */
 function useThemeThumbs(shots: (ComposeShot | null)[], layout: Layout, eightShotMode: boolean, frameColor: string) {
   const [thumbs, setThumbs] = useState<Partial<Record<ThemeId, string>>>({})
+  // The color picker fires on every drag step; wait until it settles.
+  const color = useDebounced(frameColor, 150)
+
+  // Only 'basic' shows frameColor, so the other themes are not redrawn for a color change.
   useEffect(() => {
     let alive = true
-    const scale = 192 / layout.height
-    Promise.all(
-      THEMES.map(async (t) => {
-        const c = await composeLayout(
-          shots,
-          layout,
-          { theme: t.id, frameColor, bgImage: null, colorFilter: 'none', dateOn: false, text: '', stickers: [] },
-          { scale, eightShotMode, stickers: false },
-        )
-        return [t.id, c.toDataURL('image/jpeg', 0.8)] as const
-      }),
-    ).then((entries) => alive && setThumbs(Object.fromEntries(entries)))
+    renderThumbs(THEMES.filter((t) => t.id !== 'basic'), shots, layout, eightShotMode, '#ffffff')
+      .then((entries) => alive && setThumbs((prev) => ({ ...prev, ...entries })))
+      .catch((err) => console.error('[decorate] theme thumbnails failed', err))
     return () => {
       alive = false
     }
-  }, [shots, layout, eightShotMode, frameColor])
+  }, [shots, layout, eightShotMode])
+
+  useEffect(() => {
+    let alive = true
+    renderThumbs(THEMES.filter((t) => t.id === 'basic'), shots, layout, eightShotMode, color)
+      .then((entries) => alive && setThumbs((prev) => ({ ...prev, ...entries })))
+      .catch((err) => console.error('[decorate] theme thumbnails failed', err))
+    return () => {
+      alive = false
+    }
+  }, [shots, layout, eightShotMode, color])
+
   return thumbs
+}
+
+async function renderThumbs(
+  themes: typeof THEMES,
+  shots: (ComposeShot | null)[],
+  layout: Layout,
+  eightShotMode: boolean,
+  frameColor: string,
+) {
+  const scale = 192 / layout.height
+  const entries = await Promise.all(
+    themes.map(async (t) => {
+      const c = await composeLayout(
+        shots,
+        layout,
+        { theme: t.id, frameColor, bgImage: null, colorFilter: 'none', dateOn: false, text: '', stickers: [] },
+        { scale, eightShotMode, stickers: false },
+      )
+      return [t.id, c.toDataURL('image/jpeg', 0.8)] as const
+    }),
+  )
+  return Object.fromEntries(entries) as Partial<Record<ThemeId, string>>
+}
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [v, setV] = useState(value)
+  useEffect(() => {
+    const id = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(id)
+  }, [value, ms])
+  return v
 }
