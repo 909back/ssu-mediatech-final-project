@@ -1,7 +1,7 @@
 /**
  * Sticker background removal. Owned by decorate.
  *
- *   isSupportedImage(file)              PNG / JPG / WEBP / GIF only
+ *   isSupportedImage(file)              PNG / JPG / WEBP / GIF / HEIC; by extension when the file has no type
  *   prepareCutout(file)                 decode + downscale to max 800 px, once per upload
  *   cutout(prepared, tolerance)         transparent PNG dataURL (+ size), tolerance 0..120
  *   fileToDataURL(file, maxSize)        downscaled dataURL (used for frame background images)

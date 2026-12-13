@@ -138,7 +138,7 @@ export default function StickerPanel({ onAdd }: Props) {
         <input
           ref={fileRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
           className="hidden"
           onChange={(e) => {
             void onFile(e.target.files?.[0])

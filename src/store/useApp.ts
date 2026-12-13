@@ -100,7 +100,7 @@ export interface AppState {
 export interface AppActions {
   goTo: (screen: Screen) => void
   setCameraStatus: (status: CameraStatus) => void
-  /** Also resets shots to the right length. */
+  /** Also resets shots to the right length and moves stickers and pen strokes to the new layout (rescaleDecor). */
   setLayout: (layoutId: LayoutId) => void
   /** Also resets shots to the right length. */
   setEightShotMode: (on: boolean) => void
@@ -138,31 +138,32 @@ const initialDecor = (): Decor => ({
 })
 
 /**
- * Fits stickers and pen strokes from one layout size to another (#18). Positions
- * scale per axis so they keep their place in the frame; sizes scale uniformly by
- * the smaller ratio so nothing is stretched. Each pen stroke moves as one piece
- * around its own center, like a sticker.
+ * Moves stickers and pen strokes from one layout size to another (#18). Positions
+ * scale per axis so they keep their place in the frame; sizes stay as they are
+ * (cells are about the same size in every layout), so going there and back
+ * restores the original. All pen strokes move together as one piece around their
+ * shared bounding-box center, so eraser strokes stay on the ink they erased.
  */
 export function rescaleDecor(decor: Decor, from: Layout, to: Layout): Decor {
   const sx = to.width / from.width
   const sy = to.height / from.height
-  const s = Math.min(sx, sy)
   if (sx === 1 && sy === 1) return decor
-  const stickers = decor.stickers.map((st) => ({ ...st, x: st.x * sx, y: st.y * sy, scale: st.scale * s }))
-  const pen = decor.pen?.map((stroke) => {
-    const p = stroke.points
-    let cx = 0
-    let cy = 0
+  const stickers = decor.stickers.map((st) => ({ ...st, x: st.x * sx, y: st.y * sy }))
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const { points: p } of decor.pen ?? []) {
     for (let i = 0; i < p.length; i += 2) {
-      cx += p[i]
-      cy += p[i + 1]
+      minX = Math.min(minX, p[i])
+      maxX = Math.max(maxX, p[i])
+      minY = Math.min(minY, p[i + 1])
+      maxY = Math.max(maxY, p[i + 1])
     }
-    const n = p.length / 2 || 1
-    cx /= n
-    cy /= n
-    const points = p.map((v, i) => (i % 2 ? cy * sy + (v - cy) * s : cx * sx + (v - cx) * s))
-    return { ...stroke, size: stroke.size * s, points }
-  })
+  }
+  const dx = ((minX + maxX) / 2) * (sx - 1)
+  const dy = ((minY + maxY) / 2) * (sy - 1)
+  const pen = decor.pen?.map((stroke) => ({ ...stroke, points: stroke.points.map((v, i) => v + (i % 2 ? dy : dx)) }))
   return { ...decor, stickers, pen }
 }
 

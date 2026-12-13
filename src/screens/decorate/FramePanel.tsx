@@ -125,7 +125,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
           <input
             ref={fileRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
             className="hidden"
             onChange={(e) => {
               void onFile(e.target.files?.[0])
