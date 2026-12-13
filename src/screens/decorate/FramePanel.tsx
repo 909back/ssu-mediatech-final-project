@@ -3,7 +3,7 @@ import { ImagePlus, Pipette, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { composeLayout, type ComposeShot } from '@/lib/compose'
-import { FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
+import { CHRISTMAS_COLORS, christmasArt, FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
 import { fileToDataURL, isSupportedImage } from '@/lib/cutout'
 import type { Layout } from '@/lib/layouts'
 import { cn } from '@/lib/utils'
@@ -25,6 +25,9 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
   const thumbs = useThemeThumbs(shots, layout, eightShotMode)
   const isPreset = FRAME_COLORS.some((c) => c.value === decor.frameColor.toLowerCase())
   const colorActive = decor.theme === 'basic' && !decor.bgImage
+  // 크리스마스 swaps the color row for its own three colors; the theme cards lead back to the plain frames.
+  const christmas = decor.theme === 'christmas' && !decor.bgImage
+  const christmasPick = christmasArt(decor.frameColor)
 
   const onFile = async (file: File | undefined) => {
     if (!file) return
@@ -42,41 +45,60 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
   return (
     <div className="flex flex-col gap-6">
       <PanelSection title="색상">
-        <div className="grid grid-cols-5 gap-3 p-1.5">
-          {FRAME_COLORS.map((c) => (
-            <button
-              key={c.value}
-              type="button"
-              aria-label={c.label}
-              aria-pressed={colorActive && decor.frameColor.toLowerCase() === c.value}
-              onClick={() => updateDecor({ frameColor: c.value, theme: 'basic', bgImage: null })}
+        {christmas ? (
+          <div className="grid grid-cols-5 gap-3 p-1.5">
+            {CHRISTMAS_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                aria-label={`크리스마스 ${c.label}`}
+                aria-pressed={christmasPick === c.art}
+                onClick={() => updateDecor({ frameColor: c.value, theme: 'christmas', bgImage: null })}
+                className={cn(
+                  'size-10 rounded-full border border-rule-2 transition-transform hover:scale-105',
+                  christmasPick === c.art && selectedRing,
+                )}
+                style={{ backgroundColor: c.value }}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-5 gap-3 p-1.5">
+            {FRAME_COLORS.map((c) => (
+              <button
+                key={c.value}
+                type="button"
+                aria-label={c.label}
+                aria-pressed={colorActive && decor.frameColor.toLowerCase() === c.value}
+                onClick={() => updateDecor({ frameColor: c.value, theme: 'basic', bgImage: null })}
+                className={cn(
+                  'size-10 rounded-full border border-rule-2 transition-transform hover:scale-105',
+                  colorActive && decor.frameColor.toLowerCase() === c.value && selectedRing,
+                )}
+                style={{ backgroundColor: c.value }}
+              />
+            ))}
+            <label
               className={cn(
-                'size-10 rounded-full border border-rule-2 transition-transform hover:scale-105',
-                colorActive && decor.frameColor.toLowerCase() === c.value && selectedRing,
+                'relative size-10 cursor-pointer overflow-hidden rounded-full border border-dashed border-ink-3 bg-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+                colorActive && !isPreset && selectedRing,
               )}
-              style={{ backgroundColor: c.value }}
-            />
-          ))}
-          <label
-            className={cn(
-              'relative size-10 cursor-pointer overflow-hidden rounded-full border border-dashed border-ink-3 bg-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
-              colorActive && !isPreset && selectedRing,
-            )}
-            title="직접 고르기"
-            style={{
-              ...(colorActive && !isPreset ? { background: decor.frameColor } : {}),
-            }}
-          >
-            {!(colorActive && !isPreset) && <Pipette aria-hidden className="absolute inset-0 m-auto size-4 text-ink-2" />}
-            <span className="sr-only">직접 고르기</span>
-            <input
-              type="color"
-              value={decor.frameColor}
-              onChange={(e) => updateDecor({ frameColor: e.target.value, theme: 'basic', bgImage: null })}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-          </label>
-        </div>
+              title="직접 고르기"
+              style={{
+                ...(colorActive && !isPreset ? { background: decor.frameColor } : {}),
+              }}
+            >
+              {!(colorActive && !isPreset) && <Pipette aria-hidden className="absolute inset-0 m-auto size-4 text-ink-2" />}
+              <span className="sr-only">직접 고르기</span>
+              <input
+                type="color"
+                value={decor.frameColor}
+                onChange={(e) => updateDecor({ frameColor: e.target.value, theme: 'basic', bgImage: null })}
+                className="absolute inset-0 size-full cursor-pointer opacity-0"
+              />
+            </label>
+          </div>
+        )}
       </PanelSection>
 
       <PanelSection title="테마">
@@ -85,7 +107,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
             const active =
               decor.theme === t.theme &&
               !decor.bgImage &&
-              (t.frameColor === undefined || decor.frameColor.toLowerCase() === t.frameColor)
+              (t.theme !== 'basic' || decor.frameColor.toLowerCase() === t.frameColor)
             return (
               <button
                 key={t.key}
