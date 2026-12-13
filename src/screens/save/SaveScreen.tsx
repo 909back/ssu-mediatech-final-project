@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { toast } from 'sonner'
-import { Check, Download, Film, Images, Paintbrush, RotateCcw } from 'lucide-react'
+import { Check, Download, Film, Images, Paintbrush, RotateCcw, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
@@ -15,7 +15,17 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { composeLayout } from '@/lib/compose'
-import { ExportError, exportGIF, exportPNG, exportWebM, type ExportShot, type SaveResult } from '@/lib/export'
+import {
+  canShareImages,
+  ExportError,
+  exportFilename,
+  exportGIF,
+  exportPNG,
+  exportWebM,
+  shareFile,
+  type ExportShot,
+  type SaveResult,
+} from '@/lib/export'
 import { getLayout } from '@/lib/layouts'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
@@ -54,6 +64,11 @@ export default function SaveScreen() {
   const [stripUrl, setStripUrl] = useState<string | null>(null)
   const [jobs, setJobs] = useState<Record<Kind, JobState>>({ png: IDLE, gif: IDLE, webm: IDLE })
   const [confirmOpen, setConfirmOpen] = useState(false)
+  // The share button only shows where the share sheet takes files; elsewhere it would just fail.
+  const [canShare] = useState(canShareImages)
+  // Made ahead with the preview so the click can open the share sheet at once.
+  const [pngFile, setPngFile] = useState<File | null>(null)
+  const [sharing, setSharing] = useState(false)
 
   // Compose the final strip once; the same canvas feeds the PNG export.
   useEffect(() => {
@@ -67,6 +82,7 @@ export default function SaveScreen() {
           if (cancelled || !blob) return
           url = URL.createObjectURL(blob)
           setStripUrl(url)
+          setPngFile(new File([blob], exportFilename('png'), { type: 'image/png' }))
         }, 'image/png')
       })
       .catch(() => {
@@ -105,6 +121,18 @@ export default function SaveScreen() {
       toastError(err)
     } finally {
       setJob(kind, { running: false, progress: 0 })
+    }
+  }
+
+  async function share() {
+    if (!pngFile || sharing) return
+    setSharing(true)
+    try {
+      if ((await shareFile(pngFile)) === 'shared') toast.success('보냈어요')
+    } catch {
+      toast.error('보내지 못했어요', { description: '사진으로 저장한 뒤 직접 보내 주세요.' })
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -148,7 +176,7 @@ export default function SaveScreen() {
       <div className="flex w-full max-w-[340px] flex-col gap-6 lg:pt-6">
         <h1 className="text-3xl font-extrabold tracking-tight text-ink">네컷이 완성됐어요</h1>
 
-        <div className="flex flex-col gap-4 lg:mt-auto">
+        <div className="flex flex-col gap-4">
           <ExportRow job={jobs.png}>
             <Button
               size="action"
@@ -160,6 +188,22 @@ export default function SaveScreen() {
               {jobs.png.done ? 'PNG 저장 완료' : '사진으로 저장 (PNG)'}
             </Button>
           </ExportRow>
+
+          {canShare && (
+            // pb matches the progress space under each export row so the gaps stay even.
+            <div className="pb-3.5">
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full"
+                disabled={sharing || !pngFile}
+                onClick={share}
+              >
+                <Send />
+                친구에게 보내기
+              </Button>
+            </div>
+          )}
 
           <ExportRow job={jobs.gif}>
             <Button
@@ -176,7 +220,7 @@ export default function SaveScreen() {
 
           <ExportRow
             job={jobs.webm}
-            note="일부 앱에서는 WebM이 재생되지 않아요. 공유할 때는 GIF가 좋아요."
+            note="WebM 파일이라 휴대폰이나 메신저에서는 재생되지 않을 수 있어요. 보낼 때는 GIF가 좋아요."
           >
             <Button
               variant="outline"
@@ -186,7 +230,7 @@ export default function SaveScreen() {
               onClick={() => run('webm')}
             >
               {jobs.webm.done && !jobs.webm.running ? <Check /> : <Film />}
-              {jobs.webm.running ? '영상 녹화 중' : jobs.webm.done ? '영상 저장 완료' : '영상 (WebM)'}
+              {jobs.webm.running ? '영상 녹화 중' : jobs.webm.done ? '영상 저장 완료' : '6초 영상'}
             </Button>
           </ExportRow>
         </div>

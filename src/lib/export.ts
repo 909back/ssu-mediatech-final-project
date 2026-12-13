@@ -87,6 +87,36 @@ async function saveBlob(blob: Blob, filename: string): Promise<SaveResult> {
   return 'downloaded'
 }
 
+/**
+ * True when this browser can hand an image file to the OS share sheet
+ * (most phones, Safari and Chrome on Mac). False in booth mode, where the
+ * sheet would show the operator's accounts.
+ */
+export function canShareImages(): boolean {
+  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || isKiosk()) {
+    return false
+  }
+  try {
+    return navigator.canShare({ files: [new File([''], 'check.png', { type: 'image/png' })] })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Open the share sheet with a file made on this device. Call it straight from
+ * the click, with the file ready: the sheet needs a fresh tap.
+ */
+export async function shareFile(file: File): Promise<'shared' | 'cancelled'> {
+  try {
+    await navigator.share({ files: [file], title: '도토리네컷' })
+    return 'shared'
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+    throw wrap(err)
+  }
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
