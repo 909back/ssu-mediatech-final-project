@@ -1,6 +1,5 @@
 /**
  * Simple frame (theme 'basic'): layout and style decisions, no DOM.
- * Spec: docs/superpowers/specs/2026-12-13-simple-frame-design.md
  *
  * The frame is one or more vertical strips. Each strip carries its own header
  * (DOTORI, date), vertical DOTORI word, footer copy and one squirrel pose.
