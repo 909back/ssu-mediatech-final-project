@@ -17,6 +17,7 @@ import {
 import { PanelSection, UNSUPPORTED_MESSAGE } from './PanelSection'
 import { DEFAULT_STICKERS } from './defaultStickers'
 import { BUILTIN_STICKERS } from './stickers'
+import { isKiosk } from '@/lib/kiosk'
 
 interface Props {
   onAdd: (src: string, natural: { width: number; height: number }) => void
@@ -104,12 +105,15 @@ export default function StickerPanel({ onAdd }: Props) {
               onClick={() => void addBuiltin(s.src)}
               className="flex aspect-square cursor-pointer items-center justify-center rounded-lg bg-paper-2 p-2 ring-1 ring-rule transition-[transform,background-color] hover:scale-[1.03] hover:bg-paper-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <img src={s.src} alt="" className="max-h-full max-w-full object-contain" />
+              <img draggable={false} src={s.src} alt="" className="max-h-full max-w-full object-contain" />
             </button>
           ))}
         </div>
       </PanelSection>
 
+      {/* Booth mode: no file picker on the shared laptop (it would open the operator's folders). */}
+      {!isKiosk() && (
+        <>
       <PanelSection title="내 사진으로 만들기">
         {busy === 'segment' && photo ? (
           <div className="flex flex-col gap-3" role="status">
@@ -148,6 +152,7 @@ export default function StickerPanel({ onAdd }: Props) {
             <div className={`flex h-40 items-center justify-center rounded-lg p-3 ring-1 ring-rule-2 ${checker}`}>
               {result && (
                 <img
+                  draggable={false}
                   src={result.src}
                   alt="배경을 지운 스티커"
                   className="max-h-full max-w-full animate-in object-contain duration-300 fade-in zoom-in-95"
@@ -207,6 +212,8 @@ export default function StickerPanel({ onAdd }: Props) {
           }}
         />
       </PanelSection>
+        </>
+      )}
 
     </div>
   )

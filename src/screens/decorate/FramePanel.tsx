@@ -16,7 +16,7 @@ interface Props {
   decor: Decor
 }
 
-const selectedRing = 'ring-2 ring-ink ring-offset-2 ring-offset-paper'
+const selectedRing = 'ring-[3px] ring-brand-8 ring-offset-2 ring-offset-paper'
 
 export default function FramePanel({ shots, layout, eightShotMode, decor }: Props) {
   const updateDecor = useApp((s) => s.updateDecor)
@@ -41,7 +41,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
   return (
     <div className="flex flex-col gap-6">
       <PanelSection title="색상">
-        <div className="grid grid-cols-5 gap-3">
+        <div className="grid grid-cols-5 gap-3 p-1.5">
           {FRAME_COLORS.map((c) => (
             <button
               key={c.value}
@@ -90,16 +90,12 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
                 onClick={() => updateDecor({ theme: t.id as ThemeId, bgImage: null })}
                 className={cn(
                   'flex flex-col items-center gap-1.5 rounded-lg p-1.5 text-xs text-ink-2 transition-colors hover:bg-paper-3',
-                  active && 'font-semibold text-foreground',
+                  active && 'bg-brand-2 font-semibold text-brand-12 hover:bg-brand-2',
                 )}
               >
-                <span
-                  className={cn(
-                    'flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-paper-2',
-                    active && 'ring-2 ring-foreground',
-                  )}
-                >
-                  {thumbs[t.id] && <img src={thumbs[t.id]} alt="" className="h-full w-auto object-contain" />}
+                <span className="relative flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-paper-2">
+                  {thumbs[t.id] && <img draggable={false} src={thumbs[t.id]} alt="" className="h-full w-auto object-contain" />}
+                  {active && <span className="pointer-events-none absolute inset-0 rounded-md ring-[3px] ring-brand-8 ring-inset" />}
                 </span>
                 <span className="leading-tight">{t.label}</span>
               </button>
@@ -111,7 +107,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
       <PanelSection title="배경 사진">
         <div className="flex items-center gap-3">
           {decor.bgImage && (
-            <img src={decor.bgImage} alt="배경 사진" className="size-12 rounded-md object-cover ring-1 ring-rule-2" />
+            <img draggable={false} src={decor.bgImage} alt="배경 사진" className="size-12 rounded-md object-cover ring-1 ring-rule-2" />
           )}
           <Button variant="outline" onClick={() => fileRef.current?.click()}>
             <ImagePlus />
