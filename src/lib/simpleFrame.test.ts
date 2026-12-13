@@ -69,8 +69,17 @@ describe('simpleStyle', () => {
   })
   it('bg photo luminance decides ink, never camera or paper', () => {
     expect(simpleStyle('#3e5442', 0.17)).toMatchObject({ ink: '#f4ecdc', pose: 'vsign', paper: false })
-    expect(simpleStyle('#f6efe4', 0.19)).toMatchObject({ ink: '#7b481e', pose: 'vsign', paper: false })
+    expect(simpleStyle('#f6efe4', 0.35)).toMatchObject({ ink: '#7b481e', pose: 'vsign', paper: false })
   })
+})
+
+describe('mid-tone backgrounds pick the ink with more contrast', () => {
+  it('a 0.25 photo gets cream ink', () => expect(simpleStyle('#3e5442', 0.25).ink).toBe('#f4ecdc'))
+  it('picked mid grey gets cream ink', () => expect(simpleStyle('#808080').ink).toBe('#f4ecdc'))
+  it('every preset keeps its approved ink', () =>
+    expect(FRAME_COLORS.map((c) => simpleStyle(c.value).ink)).toEqual([
+      '#7b481e', '#7b481e', '#7b481e', '#7b481e', '#7b481e', '#f4ecdc', '#f4ecdc', '#f4ecdc',
+    ]))
 })
 
 describe('fitFooterText', () => {

@@ -113,7 +113,6 @@ const FOREST = '#3e5442'
 const CREAM = '#f6efe4'
 const LIGHT_INK = '#f4ecdc'
 const DARK_INK = '#7b481e'
-const DARK_LUMINANCE = 0.18
 
 function rgbOf(hex: string): [number, number, number] {
   let h = hex.replace('#', '').trim()
@@ -132,6 +131,13 @@ export function relativeLuminance(hex: string): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
+const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+
+/** True when the light ink reads better than the brown ink on this background. */
+function isDark(bgLuminance: number) {
+  return contrast(relativeLuminance(LIGHT_INK), bgLuminance) > contrast(relativeLuminance(DARK_INK), bgLuminance)
+}
+
 const rgba = (hex: string, a: number) => `rgba(${rgbOf(hex).join(', ')}, ${a})`
 
 /**
@@ -141,7 +147,7 @@ const rgba = (hex: string, a: number) => `rgba(${rgbOf(hex).join(', ')}, ${a})`
 export function simpleStyle(frameColor: string, bgLuminance?: number): SimpleStyle {
   const color = frameColor.toLowerCase()
   const photo = bgLuminance !== undefined
-  const dark = (photo ? bgLuminance : relativeLuminance(color)) < DARK_LUMINANCE
+  const dark = isDark(photo ? bgLuminance : relativeLuminance(color))
   const ink = dark ? LIGHT_INK : DARK_INK
   let cell: string
   if (photo || dark) cell = dark ? '#f3ebdd' : '#e9e2d5'
