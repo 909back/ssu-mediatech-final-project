@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -6,6 +6,7 @@ import { LAYOUTS, cellRects, shotCount, type Layout, type LayoutId } from '@/lib
 import { cn, asset } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
 import { useBrowserBack } from '@/hooks/useLeaveGuard'
+import { framePreviewUrl, useFramePreviewUrl, type FrameLook } from './framePreviewImage'
 
 const SAMPLES = [
   asset('/brand/sample-wink.webp'),
@@ -32,52 +33,47 @@ type PreviewProps = {
   layout: Layout
   eightShotMode: boolean
   height: number | string
-  /** schematic = small blocks instead of photos */
-  schematic?: boolean
 }
 
-/** True-proportion frame. Cells are placed in percent so it scales with the box. */
-function FramePreview({ layout, eightShotMode, height, schematic = false }: PreviewProps) {
+/** Small schematic of the cell grid for the option list. Cells are placed in percent so it scales with the box. */
+function FrameSchematic({ layout, eightShotMode, height }: PreviewProps) {
   const rects = cellRects(layout, eightShotMode)
   return (
     <div
       aria-hidden
-      className={cn(
-        'relative shrink-0 overflow-hidden',
-        schematic ? 'rounded-[2px] bg-card ring-1 ring-rule-2' : 'rounded-[4px] bg-card shadow-(--shadow-card)',
-      )}
+      className="relative shrink-0 overflow-hidden rounded-[2px] bg-card ring-1 ring-rule-2"
       style={{ height, aspectRatio: `${layout.width} / ${layout.height}` }}
     >
-      {rects.map((r, i) => {
-        const style = {
-          left: `${(r.x / layout.width) * 100}%`,
-          top: `${(r.y / layout.height) * 100}%`,
-          width: `${(r.w / layout.width) * 100}%`,
-          height: `${(r.h / layout.height) * 100}%`,
-        }
-        return schematic ? (
-          <span key={i} className="absolute border border-card bg-rule-2" style={style} />
-        ) : (
-          <img
-            key={i}
-            src={SAMPLES[r.shotIndex % SAMPLES.length]}
-            alt=""
-            draggable={false}
-            className="absolute object-cover"
-            style={style}
-          />
-        )
-      })}
-      {!schematic && (
-        <img
-          src={asset('/brand/wordmark.svg')}
-          alt=""
-          width={687}
-          height={195}
-          className="absolute left-1/2 h-auto w-[30%] -translate-x-1/2"
-          style={{ bottom: `${((layout.footer * 0.3) / layout.height) * 100}%` }}
-          draggable={false}
+      {rects.map((r, i) => (
+        <span
+          key={i}
+          className="absolute border border-card bg-rule-2"
+          style={{
+            left: `${(r.x / layout.width) * 100}%`,
+            top: `${(r.y / layout.height) * 100}%`,
+            width: `${(r.w / layout.width) * 100}%`,
+            height: `${(r.h / layout.height) * 100}%`,
+          }}
         />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The real frame the decorate screen opens with, drawn by composeLayout with the sample photos.
+ * Until the render is ready the box shows the frame color, so the layout does not jump.
+ */
+function FramePreview({ layout, eightShotMode, height, look }: PreviewProps & { look: FrameLook }) {
+  const url = useFramePreviewUrl(layout, eightShotMode, look, SAMPLES)
+  return (
+    <div
+      aria-hidden
+      className="relative shrink-0 overflow-hidden rounded-[4px] shadow-(--shadow-card)"
+      style={{ height, aspectRatio: `${layout.width} / ${layout.height}`, backgroundColor: look.frameColor }}
+    >
+      {url && (
+        <img src={url} alt="" draggable={false} className="absolute inset-0 size-full" />
       )}
     </div>
   )
@@ -91,6 +87,20 @@ export default function FrameScreen() {
   const setLayout = useApp((s) => s.setLayout)
   const setEightShotMode = useApp((s) => s.setEightShotMode)
   const guideSeen = useApp((s) => s.guideSeen)
+  const theme = useApp((s) => s.decor.theme)
+  const frameColor = useApp((s) => s.decor.frameColor)
+  const bgImage = useApp((s) => s.decor.bgImage)
+  const colorFilter = useApp((s) => s.decor.colorFilter)
+  const dateOn = useApp((s) => s.decor.dateOn)
+  const text = useApp((s) => s.decor.text)
+  const look = useMemo<FrameLook>(
+    () => ({ theme, frameColor, bgImage, colorFilter, dateOn, text }),
+    [theme, frameColor, bgImage, colorFilter, dateOn, text],
+  )
+  // Render every option once up front, so switching shows the frame right away.
+  useEffect(() => {
+    for (const o of OPTIONS) framePreviewUrl(LAYOUTS[o.layoutId], o.eight, look, SAMPLES).catch(() => {})
+  }, [look])
 
   const [selected, setSelected] = useState<OptionKey>(keyOf(storedLayoutId as LayoutId, storedEight))
   const radios = useRef<Partial<Record<OptionKey, HTMLButtonElement | null>>>({})
@@ -144,7 +154,7 @@ export default function FrameScreen() {
             transition={{ duration: reduce ? 0.12 : 0.32, ease: [0.16, 1, 0.3, 1] }}
             className="flex h-[86%] items-center"
           >
-            <FramePreview layout={currentLayout} eightShotMode={current.eight} height="100%" />
+            <FramePreview layout={currentLayout} eightShotMode={current.eight} height="100%" look={look} />
           </motion.div>
         </AnimatePresence>
       </div>
@@ -181,7 +191,7 @@ export default function FrameScreen() {
                 )}
               >
                 <span className="grid h-14 w-12 shrink-0 place-items-center">
-                  <FramePreview layout={layout} eightShotMode={o.eight} height={52} schematic />
+                  <FrameSchematic layout={layout} eightShotMode={o.eight} height={52} />
                 </span>
                 <span className="min-w-0 flex-1 text-2xl font-extrabold tracking-tight text-ink tabular-nums">
                   {o.label}
