@@ -1,5 +1,6 @@
 import type { Layout } from '@/lib/layouts'
-import type { Sticker } from '@/store/useApp'
+import type { Sticker, ThemeId } from '@/store/useApp'
+import { frameCellRects } from '@/lib/simpleFrame'
 import { asset } from '@/lib/utils'
 
 export const BUILTIN_STICKERS = [
@@ -14,13 +15,17 @@ export const SAMPLE_SHOTS = [
   asset('/brand/sample-wink.jpg'),
 ]
 
-/** A new sticker about a third of the frame wide, near the middle of the photos. */
+/** A new sticker about a third of the frame wide, near the middle of the photo cells. */
 export function makeSticker(
   src: string,
   natural: { width: number; height: number },
   layout: Layout,
   existing: Sticker[],
+  theme: ThemeId,
 ): Sticker {
+  const cells = frameCellRects(layout, false, theme)
+  const top = Math.min(...cells.map((c) => c.y))
+  const bottom = Math.max(...cells.map((c) => c.y + c.h))
   const target = layout.width * 0.32
   const scale = target / Math.max(natural.width, natural.height)
   const n = existing.length % 5
@@ -29,7 +34,7 @@ export function makeSticker(
     id: crypto.randomUUID(),
     src,
     x: layout.width / 2 + (n - 2) * layout.width * 0.06,
-    y: (layout.height - layout.footer) / 2 + (n - 2) * layout.width * 0.06,
+    y: (top + bottom) / 2 + (n - 2) * layout.width * 0.06,
     scale,
     rotation: 0,
     z,

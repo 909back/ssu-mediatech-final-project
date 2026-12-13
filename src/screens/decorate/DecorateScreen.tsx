@@ -112,7 +112,7 @@ export default function DecorateScreen() {
   }, [selectedId, deleteSelected, updateSticker])
 
   const onAddSticker = (src: string, natural: { width: number; height: number }) => {
-    const sticker = makeSticker(src, natural, layout, decor.stickers)
+    const sticker = makeSticker(src, natural, layout, decor.stickers, decor.theme)
     addSticker(sticker)
     setSelectedId(sticker.id)
   }

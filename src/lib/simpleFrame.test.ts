@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cellAspect, cellRects, getLayout, type LayoutId, type Rect } from '@/lib/layouts'
-import { FRAME_COLORS } from '@/lib/framePresets'
+import { FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
+import { useApp } from '@/store/useApp'
+import { makeSticker } from '@/screens/decorate/stickers'
 import { fitFooterText, frameCellRects, simpleGeometry, simpleStyle } from '@/lib/simpleFrame'
 
 const CASES: [LayoutId, boolean][] = [
@@ -97,3 +99,21 @@ it('palette matches the approved eight', () =>
   expect(FRAME_COLORS.map((c) => c.value)).toEqual([
     '#ffffff', '#f6efe4', '#c7cfb7', '#cfdbe2', '#e8cfc8', '#3e5442', '#2d3a4f', '#2e2c29',
   ]))
+
+describe('frame tab presets', () => {
+  it('theme cards: two simple presets first, then the four old themes', () =>
+    expect(THEME_CARDS.map((c) => [c.label, c.theme, c.frameColor])).toEqual([
+      ['숲 초록', 'basic', '#3e5442'], ['크림', 'basic', '#f6efe4'],
+      ['도토리 숲', 'forest', undefined], ['숭실대 캠퍼스', 'campus', undefined], ['레트로 픽셀', 'retro', undefined], ['가을 낙엽', 'autumn', undefined],
+    ]))
+  it('new sessions start on forest green', () =>
+    expect(useApp.getState().decor).toMatchObject({ theme: 'basic', frameColor: '#3e5442' }))
+  it('a new sticker starts at the vertical middle of the simple frame cells', () => {
+    const L = getLayout('1x4')
+    const cells = frameCellRects(L, false, 'basic')
+    const top = Math.min(...cells.map((c) => c.y))
+    const bottom = Math.max(...cells.map((c) => c.y + c.h))
+    const s = makeSticker('x.png', { width: 100, height: 100 }, L, [], 'basic')
+    expect(s.y).toBeCloseTo((top + bottom) / 2 + -2 * L.width * 0.06, 5)
+  })
+})

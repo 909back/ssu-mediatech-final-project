@@ -43,7 +43,7 @@ import { frameCellRects, simpleGeometry, simpleStyle, type SimpleStyle } from '@
 import { cellPath, drawSimpleBackground, drawSimpleOverlay, type SimpleDeps } from '@/lib/simpleFrameDraw'
 import { ensureSimpleFonts } from '@/lib/simpleFonts'
 import { applyColorFilter } from '@/lib/filters'
-import type { Decor, Shot, Sticker, ThemeId } from '@/store/useApp'
+import type { Decor, Shot, Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
 import { penLayerCanvas } from '@/lib/pen'
 
@@ -71,14 +71,6 @@ export interface ComposeOptions {
 /* ------------------------------------------------------------- presets -- */
 
 export { FRAME_COLORS } from '@/lib/framePresets'
-
-export const THEMES: { id: ThemeId; label: string }[] = [
-  { id: 'basic', label: '기본' },
-  { id: 'forest', label: '도토리 숲' },
-  { id: 'campus', label: '숭실대 캠퍼스' },
-  { id: 'retro', label: '레트로 픽셀' },
-  { id: 'autumn', label: '가을 낙엽' },
-]
 
 /**
  * Illustrated frame art, one image per theme per canvas size:
