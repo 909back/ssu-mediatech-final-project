@@ -26,7 +26,7 @@ describe('simpleGeometry', () => {
     expect(simpleGeometry(L, eight).cells.map((c) => c.shotIndex)).toEqual(cellRects(L, eight).map((c) => c.shotIndex))
   })
 
-  it.each(CASES)('%s eight=%s: everything inside the canvas, nothing overlaps a cell', (id, eight) => {
+  it.each(CASES)('%s eight=%s: everything inside the canvas, the pose only rises into its last cell', (id, eight) => {
     const L = getLayout(id)
     const g = simpleGeometry(L, eight, 0.8)
     const inside = (r: Rect) => r.x >= 0 && r.y >= 0 && r.x + r.w <= L.width && r.y + r.h <= L.height
@@ -34,9 +34,22 @@ describe('simpleGeometry', () => {
     expect(g.footerText).toHaveLength(g.strips.length)
     for (const r of [...g.cells, ...g.poses, ...g.footerText]) expect(inside(r)).toBe(true)
     g.cells.forEach((a, i) => g.cells.slice(i + 1).forEach((b) => expect(intersects(a, b)).toBe(false)))
-    for (const r of [...g.poses, ...g.footerText]) for (const c of g.cells) expect(intersects(r, c)).toBe(false)
+    for (const r of g.footerText) for (const c of g.cells) expect(intersects(r, c)).toBe(false)
     g.poses.forEach((p, i) => {
-      expect(p.y).toBeGreaterThanOrEqual(g.cellsBottom + 16)
+      const st = g.strips[i]
+      const stripCells = g.cells.filter((c) => c.x >= st.x && c.x < st.x + st.w)
+      // the last cell of the strip: bottom row, rightmost column
+      const last = stripCells.reduce((a, c) => (c.y > a.y || (c.y === a.y && c.x > a.x) ? c : a))
+      // pose stays inside its own strip, its right edge at or a little past the cell column
+      expect(p.x + p.w).toBeGreaterThanOrEqual(last.x + last.w)
+      expect(p.x + p.w).toBeLessThanOrEqual(st.x + st.w - 16)
+      // it rises over the last cell, within that cell's bottom-right quarter
+      expect(p.y).toBeLessThan(last.y + last.h)
+      expect(p.y).toBeGreaterThanOrEqual(last.y + last.h / 2)
+      expect(p.x).toBeGreaterThanOrEqual(last.x + last.w / 2)
+      for (const c of g.cells) if (c !== last) expect(intersects(p, c)).toBe(false)
+      // footer copy sits to the left of the pose, never under it
+      for (const t of g.footerText) expect(intersects(p, t)).toBe(false)
       expect(g.footerText[i].x + g.footerText[i].w).toBeLessThanOrEqual(p.x)
     })
   })

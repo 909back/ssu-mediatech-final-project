@@ -40,13 +40,16 @@ interface Spec {
   gap: number
   colGap: number
   scale: number
-  poseH: number
+  /** how far the pose rises into the last cell, as a share of the cell height */
+  poseRise: number
+  /** how far the pose's right edge sits past the cell column */
+  poseOverhang: number
 }
 
 const SPECS: Record<LayoutId, Spec> = {
-  '1x4': { strips: 1, cols: 1, left: 66, right: 40, top: 100, gap: 16, colGap: 0, scale: 1, poseH: 196 },
-  '2x4': { strips: 2, cols: 1, left: 66, right: 40, top: 112, gap: 16, colGap: 0, scale: 1, poseH: 196 },
-  '2x3': { strips: 1, cols: 2, left: 110, right: 70, top: 112, gap: 24, colGap: 24, scale: 1.2, poseH: 230 },
+  '1x4': { strips: 1, cols: 1, left: 66, right: 40, top: 100, gap: 16, colGap: 0, scale: 1, poseRise: 0.22, poseOverhang: 12 },
+  '2x4': { strips: 2, cols: 1, left: 66, right: 40, top: 112, gap: 16, colGap: 0, scale: 1, poseRise: 0.22, poseOverhang: 12 },
+  '2x3': { strips: 1, cols: 2, left: 110, right: 70, top: 112, gap: 24, colGap: 24, scale: 1.2, poseRise: 0.22, poseOverhang: 20 },
 }
 
 export function simpleGeometry(layout: Layout, eightShotMode = false, poseAspect = 1): SimpleGeometry {
@@ -74,10 +77,16 @@ export function simpleGeometry(layout: Layout, eightShotMode = false, poseAspect
   })
   const cellsBottom = Math.max(...cells.map((c) => c.y + c.h))
 
+  // The pose stands in front of the last cell's bottom-right corner: its top rises into the
+  // cell, at most into the bottom-right quarter, so faces stay clear. It grows until it meets
+  // the bottom margin or the half-cell width, whichever comes first.
   const poses = strips.map((st) => {
-    const h = s.poseH
+    const right = st.x + st.w - s.right + s.poseOverhang
+    const y = Math.round(cellsBottom - cellH * s.poseRise)
+    const maxW = Math.floor(cellW / 2) + s.poseOverhang
+    const h = Math.round(Math.min(layout.height - 18 * s.scale - y, maxW / poseAspect))
     const w = Math.round(h * poseAspect)
-    return { x: Math.round(st.x + st.w - s.right - w), y: Math.round(layout.height - 18 * s.scale - h), w, h }
+    return { x: right - w, y, w, h }
   })
   const footerText = strips.map((st, i) => {
     const x = st.x + s.left
