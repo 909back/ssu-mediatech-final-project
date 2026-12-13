@@ -126,7 +126,8 @@ export default function DecoratePreview({
           tool={penTool}
           onCommit={onPenStroke}
         />
-        <div ref={overlayRef} className="absolute inset-0" hidden={penActive}>
+        {/* isolate: keeps the handles' z-index 9999 inside the preview, below dialogs */}
+        <div ref={overlayRef} className="absolute inset-0 isolate" hidden={penActive}>
           {decor.stickers.map((s, i) => (
             <StickerItem key={s.id} part="control" {...itemProps(s, i)} />
           ))}

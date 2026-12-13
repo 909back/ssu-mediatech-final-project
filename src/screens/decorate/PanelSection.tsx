@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export const UNSUPPORTED_MESSAGE = 'PNG, JPG, WEBP, GIF 이미지만 올릴 수 있어요'
+export const UNSUPPORTED_MESSAGE = 'PNG, JPG, WEBP, GIF, HEIC 이미지만 올릴 수 있어요'
 
 export function PanelSection({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (

@@ -1,7 +1,7 @@
 /**
  * Sticker background removal. Owned by decorate.
  *
- *   isSupportedImage(file)              PNG / JPG / WEBP / GIF only
+ *   isSupportedImage(file)              PNG / JPG / WEBP / GIF / HEIC; by extension when the file has no type
  *   prepareCutout(file)                 decode + downscale to max 800 px, once per upload
  *   segment(prepared)                   adds an ML foreground mask (async, model loads on first use)
  *   cutout(prepared, tolerance)         transparent PNG dataURL (+ size), tolerance 0..120
@@ -40,8 +40,14 @@ export interface CutoutResult {
   empty?: boolean
 }
 
+// HEIC only decodes where the browser supports it (Safari); elsewhere decoding fails
+// and the caller shows its "can't open" error. Some systems leave file.type empty.
+const EXTRA_IMAGE_TYPES = ['image/heic', 'image/heif']
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif|heic|heif)$/i
+
 export function isSupportedImage(file: File) {
-  return SUPPORTED_IMAGE_TYPES.includes(file.type)
+  if (!file.type) return IMAGE_EXT.test(file.name)
+  return SUPPORTED_IMAGE_TYPES.includes(file.type) || EXTRA_IMAGE_TYPES.includes(file.type)
 }
 
 async function decodeFile(file: File): Promise<HTMLImageElement> {

@@ -78,8 +78,12 @@ export default function StickerPanel({ onAdd }: Props) {
   }
 
   const addBuiltin = async (src: string) => {
-    const img = await loadImage(src)
-    onAdd(src, { width: img.naturalWidth, height: img.naturalHeight })
+    try {
+      const img = await loadImage(src)
+      onAdd(src, { width: img.naturalWidth, height: img.naturalHeight })
+    } catch {
+      toast.error('스티커를 불러오지 못했어요')
+    }
   }
 
   const clearUpload = () => {
@@ -195,7 +199,7 @@ export default function StickerPanel({ onAdd }: Props) {
         <input
           ref={fileRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,.heic,.heif"
           className="hidden"
           onChange={(e) => {
             void onFile(e.target.files?.[0])

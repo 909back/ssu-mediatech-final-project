@@ -5,6 +5,7 @@ import { loadImage } from '@/lib/compose'
 import { cn } from '@/lib/utils'
 import type { Layout } from '@/lib/layouts'
 import type { Sticker } from '@/store/useApp'
+import { clamp } from './stickers'
 
 interface Props {
   sticker: Sticker
@@ -27,8 +28,6 @@ type Gesture =
   | { kind: 'move'; px: number; py: number; x: number; y: number }
   | { kind: 'scale'; cx: number; cy: number; dist: number; scale: number }
   | { kind: 'rotate'; cx: number; cy: number; angle: number; rotation: number }
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 export default function StickerItem({
   sticker,
@@ -86,7 +85,8 @@ export default function StickerItem({
       })
     } else if (g.kind === 'scale') {
       const dist = Math.hypot(e.clientX - g.cx, e.clientY - g.cy)
-      const minScale = 32 / Math.max(size.w, size.h)
+      // At least 48 px on screen, so the resize handle's 44 px hit area doesn't cover the whole body.
+      const minScale = Math.max(32, 48 / k) / Math.max(size.w, size.h)
       const maxScale = (layout.width * 1.5) / Math.max(size.w, size.h)
       onChange(sticker.id, { scale: clamp((g.scale * dist) / Math.max(1, g.dist), minScale, maxScale) })
     } else {
@@ -135,24 +135,28 @@ export default function StickerItem({
   }
 
   return (
-    <div className="absolute top-0 left-0" style={frameStyle}>
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label={`스티커 ${index + 1}`}
-        aria-pressed={selected}
-        onFocus={() => onSelect(sticker.id)}
-        onPointerDown={(e) => begin(e, { kind: 'move', px: e.clientX, py: e.clientY, x: sticker.x, y: sticker.y })}
-        onPointerMove={onMove}
-        onPointerUp={end}
-        onPointerCancel={end}
-        className={cn(
-          'size-full cursor-grab touch-none rounded-sm select-none active:cursor-grabbing',
-          selected && 'outline-2 outline-offset-2 outline-foreground outline-dashed',
-        )}
-      />
+    <>
+      <div className="absolute top-0 left-0" style={frameStyle}>
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`스티커 ${index + 1}`}
+          aria-pressed={selected}
+          onFocus={() => onSelect(sticker.id)}
+          onPointerDown={(e) => begin(e, { kind: 'move', px: e.clientX, py: e.clientY, x: sticker.x, y: sticker.y })}
+          onPointerMove={onMove}
+          onPointerUp={end}
+          onPointerCancel={end}
+          className={cn(
+            'size-full cursor-grab touch-none rounded-sm select-none active:cursor-grabbing',
+            selected && 'outline-2 outline-offset-2 outline-foreground outline-dashed',
+          )}
+        />
+      </div>
       {selected && (
-        <>
+        // Only the handles sit above every other sticker, so they stay reachable (#14).
+        // The body keeps its own z, so a sticker lying on top of this one can still be picked.
+        <div className="pointer-events-none absolute top-0 left-0" style={{ ...frameStyle, zIndex: 9999 }}>
           <span aria-hidden className="absolute -top-7 left-1/2 h-5 w-px -translate-x-1/2 bg-foreground" />
           <button
             type="button"
@@ -162,7 +166,7 @@ export default function StickerItem({
             onPointerMove={onMove}
             onPointerUp={end}
             onPointerCancel={end}
-            className="absolute -top-11 left-1/2 flex size-7 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-foreground bg-background text-foreground shadow-sm"
+            className="pointer-events-auto absolute -top-11 left-1/2 flex size-7 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-full border border-foreground bg-background text-foreground shadow-sm before:absolute before:-inset-2 before:content-['']"
           >
             <RotateCw className="size-3.5" />
           </button>
@@ -174,10 +178,10 @@ export default function StickerItem({
             onPointerMove={onMove}
             onPointerUp={end}
             onPointerCancel={end}
-            className="absolute -right-3 -bottom-3 size-6 cursor-nwse-resize touch-none rounded-full border-2 border-foreground bg-background shadow-sm"
+            className="pointer-events-auto absolute -right-3 -bottom-3 size-6 cursor-nwse-resize touch-none rounded-full border-2 border-foreground bg-background shadow-sm before:absolute before:-inset-2.5 before:content-['']"
           />
-        </>
+        </div>
       )}
-    </div>
+    </>
   )
 }
