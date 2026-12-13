@@ -46,3 +46,5 @@ export function restack(stickers: Sticker[], id: string, dir: 1 | -1): Sticker[]
   const zOf = new Map(order.map((s, k) => [s.id, k + 1]))
   return stickers.map((s) => ({ ...s, z: zOf.get(s.id)! }))
 }
+
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))

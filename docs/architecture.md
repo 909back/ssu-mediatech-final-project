@@ -13,6 +13,7 @@ The approved flow is `docs/user-flow.md`.
 | shadcn/ui | CLI latest, `tsx: true`, style new-york | components in `src/components/ui/` |
 | radix-ui, class-variance-authority, clsx, tailwind-merge, lucide-react, sonner, tw-animate-css | latest | shadcn dependencies |
 | p5 + @types/p5 | ^1.11 / ^1.7 | instance mode only, through `P5Canvas`. Do not upgrade to 2.x (ml5 breaks) |
+| @huggingface/transformers | ^4.3 | sticker cutout only, in `src/lib/cutout.worker.ts` (worker chunk, not in the main bundle). Fetches RMBG-1.4 from huggingface.co and the ONNX Runtime .mjs/.wasm from cdn.jsdelivr.net at runtime. Model license `bria-rmbg-1.4`: non-commercial only |
 | ml5 | 1.3.1 (CDN) | loaded on demand by `src/lib/ml5.ts`, not bundled; `window.ml5: any` declared in `src/types/ml5.d.ts` |
 | motion | ^14 | `import { animate } from 'motion'` or `motion/react` |
 | zustand | ^5 | `src/store/useApp.ts` |
@@ -54,7 +55,7 @@ Exported types: `Screen`, `CameraStatus`, `LayoutId`, `FaceFilter`, `ThemeId`, `
   layoutId: '1x4',            // '1x4'|'2x3'|'2x4'
   eightShotMode: false,       // 2x4 only
   shots: [null, null, null, null], // (Shot|null)[], length = shotCount(layout, eightShotMode)
-  faceFilter: 'none',         // 'none'|'dog'|'glasses'|'blush'
+  faceFilter: 'none',         // 'none'|'dog'|'glasses'|'sunglasses'|'blush'|'sheep'|'squirrel'
   gestureEnabled: true,
   decor: {
     theme: 'basic',           // 'basic'|'forest'|'campus'|'retro'

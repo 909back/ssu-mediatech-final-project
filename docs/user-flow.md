@@ -58,7 +58,7 @@ flowchart LR
   5. cooldown after a trigger (3 s): ring hidden, short "잠시만요"
 - Gesture switch label "제스처" (on = gestures used). When off, the main line becomes "버튼이나 스페이스 바로 찍어요".
 - Per shot: 3-2-1 countdown → white flash → shot drops into its cell. Continuous until all cells are filled.
-- Face filters (dog ears+nose, glasses, blush) are picked here on the live preview so they are baked into the shot and the 1.5 s motion clip.
+- Face filters (dog ears+nose, thin-framed glasses, sunglasses, blush, sheep hood, squirrel hood) are picked here on the live preview so they are baked into the shot and the 1.5 s motion clip.
 - Gesture detection pauses during the countdown (performance risk in PRD).
 
 ### 3b. Review (still `shoot`, sub-state)

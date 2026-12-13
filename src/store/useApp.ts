@@ -19,7 +19,7 @@ export type FlowScreen = (typeof SCREENS)[number]
 export type Screen = FlowScreen | 'guide'
 
 export type CameraStatus = 'idle' | 'requesting' | 'ready' | 'denied' | 'notfound' | 'error'
-export type FaceFilter = 'none' | 'dog' | 'glasses' | 'blush'
+export type FaceFilter = 'none' | 'dog' | 'glasses' | 'sunglasses' | 'blush' | 'sheep' | 'squirrel'
 export type ThemeId = 'basic' | 'forest' | 'campus' | 'retro' | 'autumn'
 
 /** One frame of a shot's motion clip. Shoot picks the format; compose/export accept all three. */
@@ -105,7 +105,7 @@ export interface AppState {
 export interface AppActions {
   goTo: (screen: Screen) => void
   setCameraStatus: (status: CameraStatus) => void
-  /** Also resets shots to the right length. */
+  /** Also resets shots to the right length and moves stickers and pen strokes to the new layout (rescaleDecor). */
   setLayout: (layoutId: LayoutId) => void
   /** Also resets shots to the right length. */
   setEightShotMode: (on: boolean) => void
@@ -143,6 +143,36 @@ const initialDecor = (): Decor => ({
   pen: [],
 })
 
+/**
+ * Moves stickers and pen strokes from one layout size to another (#18). Positions
+ * scale per axis so they keep their place in the frame; sizes stay as they are
+ * (cells are about the same size in every layout), so going there and back
+ * restores the original. All pen strokes move together as one piece around their
+ * shared bounding-box center, so eraser strokes stay on the ink they erased.
+ */
+export function rescaleDecor(decor: Decor, from: Layout, to: Layout): Decor {
+  const sx = to.width / from.width
+  const sy = to.height / from.height
+  if (sx === 1 && sy === 1) return decor
+  const stickers = decor.stickers.map((st) => ({ ...st, x: st.x * sx, y: st.y * sy }))
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const { points: p } of decor.pen ?? []) {
+    for (let i = 0; i < p.length; i += 2) {
+      minX = Math.min(minX, p[i])
+      maxX = Math.max(maxX, p[i])
+      minY = Math.min(minY, p[i + 1])
+      maxY = Math.max(maxY, p[i + 1])
+    }
+  }
+  const dx = ((minX + maxX) / 2) * (sx - 1)
+  const dy = ((minY + maxY) / 2) * (sy - 1)
+  const pen = decor.pen?.map((stroke) => ({ ...stroke, points: stroke.points.map((v, i) => v + (i % 2 ? dy : dx)) }))
+  return { ...decor, stickers, pen }
+}
+
 const emptyShots = (layoutId: LayoutId, eightShotMode: boolean): (Shot | null)[] =>
   Array<Shot | null>(shotCount(getLayout(layoutId), eightShotMode)).fill(null)
 
@@ -170,7 +200,12 @@ export const useApp = create<AppStore>()((set, get) => ({
   goTo: (screen) => set({ screen }),
   setCameraStatus: (cameraStatus) => set({ cameraStatus }),
 
-  setLayout: (layoutId) => set((s) => ({ layoutId, shots: emptyShots(layoutId, s.eightShotMode) })),
+  setLayout: (layoutId) =>
+    set((s) => ({
+      layoutId,
+      shots: emptyShots(layoutId, s.eightShotMode),
+      decor: rescaleDecor(s.decor, getLayout(s.layoutId), getLayout(layoutId)),
+    })),
   setEightShotMode: (eightShotMode) =>
     set((s) => ({ eightShotMode, shots: emptyShots(s.layoutId, eightShotMode) })),
 
