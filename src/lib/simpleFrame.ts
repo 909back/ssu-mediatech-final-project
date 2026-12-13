@@ -40,13 +40,16 @@ interface Spec {
   gap: number
   colGap: number
   scale: number
-  poseH: number
+  /** how far the pose rises into the last cell, as a share of the cell height */
+  poseRise: number
+  /** how far the pose's right edge sits past the cell column */
+  poseOverhang: number
 }
 
 const SPECS: Record<LayoutId, Spec> = {
-  '1x4': { strips: 1, cols: 1, left: 66, right: 40, top: 100, gap: 16, colGap: 0, scale: 1, poseH: 196 },
-  '2x4': { strips: 2, cols: 1, left: 66, right: 40, top: 112, gap: 16, colGap: 0, scale: 1, poseH: 196 },
-  '2x3': { strips: 1, cols: 2, left: 110, right: 70, top: 112, gap: 24, colGap: 24, scale: 1.2, poseH: 230 },
+  '1x4': { strips: 1, cols: 1, left: 66, right: 40, top: 100, gap: 16, colGap: 0, scale: 1, poseRise: 0.22, poseOverhang: 12 },
+  '2x4': { strips: 2, cols: 1, left: 66, right: 40, top: 112, gap: 16, colGap: 0, scale: 1, poseRise: 0.22, poseOverhang: 12 },
+  '2x3': { strips: 1, cols: 2, left: 110, right: 70, top: 112, gap: 24, colGap: 24, scale: 1.2, poseRise: 0.22, poseOverhang: 20 },
 }
 
 export function simpleGeometry(layout: Layout, eightShotMode = false, poseAspect = 1): SimpleGeometry {
@@ -74,10 +77,16 @@ export function simpleGeometry(layout: Layout, eightShotMode = false, poseAspect
   })
   const cellsBottom = Math.max(...cells.map((c) => c.y + c.h))
 
+  // The pose stands in front of the last cell's bottom-right corner: its top rises into the
+  // cell, at most into the bottom-right quarter, so faces stay clear. It grows until it meets
+  // the bottom margin or the half-cell width, whichever comes first.
   const poses = strips.map((st) => {
-    const h = s.poseH
+    const right = st.x + st.w - s.right + s.poseOverhang
+    const y = Math.round(cellsBottom - cellH * s.poseRise)
+    const maxW = Math.floor(cellW / 2) + s.poseOverhang
+    const h = Math.round(Math.min(layout.height - 18 * s.scale - y, maxW / poseAspect))
     const w = Math.round(h * poseAspect)
-    return { x: Math.round(st.x + st.w - s.right - w), y: Math.round(layout.height - 18 * s.scale - h), w, h }
+    return { x: right - w, y, w, h }
   })
   const footerText = strips.map((st, i) => {
     const x = st.x + s.left
@@ -166,15 +175,14 @@ export function simpleStyle(frameColor: string, bgLuminance?: number): SimpleSty
 
 /* --------------------------------------------------------- footer copy -- */
 
-export type CopyFont = 'serif' | 'sans'
+/** Footer copy is always set in Gowun Batang; the size is what fitting decides. */
 export interface FooterLines {
   lines: string[]
-  font: CopyFont
   size: number
 }
-export type MeasureText = (s: string, font: CopyFont, size: number) => number
+export type MeasureText = (s: string, size: number) => number
 
-export const DEFAULT_COPY = ['remember us', 'just like this']
+export const DEFAULT_COPY = '오늘의 우리를 남겨요'
 
 const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((g) => g.segment)
 
@@ -186,19 +194,18 @@ function fitCount(parts: string[], fits: (s: string) => boolean) {
 }
 
 /**
- * User copy for the footer: one line, shrinking from 27 to 16 (times scale),
- * then two lines at 16, then an ellipsis. Empty copy gives the default two lines.
+ * Footer copy: one line, shrinking from 24 to 16 (times scale), then two lines
+ * at 16, then an ellipsis. Empty copy gives the default line.
  */
 export function fitFooterText(text: string, maxW: number, measure: MeasureText, scale = 1): FooterLines {
-  const t = text.trim()
-  if (!t) return { lines: DEFAULT_COPY, font: 'serif', size: 27 * scale }
-  const max = 27 * scale
+  const t = text.trim() || DEFAULT_COPY
+  const max = 24 * scale
   const min = 16 * scale
   for (let size = max; size >= min; size -= scale) {
-    if (measure(t, 'sans', size) <= maxW) return { lines: [t], font: 'sans', size }
+    if (measure(t, size) <= maxW) return { lines: [t], size }
   }
   const size = min
-  const fits = (s: string) => measure(s, 'sans', size) <= maxW
+  const fits = (s: string) => measure(s, size) <= maxW
 
   // Prefer a break at a space where both halves fit, the most balanced one.
   const words = t.split(/\s+/)
@@ -210,16 +217,16 @@ export function fitFooterText(text: string, maxW: number, measure: MeasureText, 
       if (!best || Math.abs(a.length - b.length) < Math.abs(best[0].length - best[1].length)) best = [a, b]
     }
   }
-  if (best) return { lines: best, font: 'sans', size }
+  if (best) return { lines: best, size }
 
   // Otherwise break by grapheme, and ellipsize the second line if it still overflows.
   const parts = graphemes(t)
   const n1 = Math.max(1, fitCount(parts, fits))
   const first = parts.slice(0, n1).join('').trimEnd()
   const rest = parts.slice(n1).join('').trimStart()
-  if (!rest) return { lines: [first], font: 'sans', size }
-  if (fits(rest)) return { lines: [first, rest], font: 'sans', size }
+  if (!rest) return { lines: [first], size }
+  if (fits(rest)) return { lines: [first, rest], size }
   const restParts = graphemes(rest)
   const n2 = fitCount(restParts, (s) => fits(`${s}…`))
-  return { lines: [first, `${restParts.slice(0, n2).join('').trimEnd()}…`], font: 'sans', size }
+  return { lines: [first, `${restParts.slice(0, n2).join('').trimEnd()}…`], size }
 }
