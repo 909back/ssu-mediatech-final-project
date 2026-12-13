@@ -118,9 +118,13 @@ export default function SaveScreen() {
   const stripW = Math.round(STRIP_MAX_H * aspect)
 
   return (
-    <section className="flex flex-col items-center gap-10 px-4 pb-6 lg:h-full lg:flex-row lg:items-stretch lg:justify-center lg:gap-24 lg:px-8 lg:pb-8">
-      {/* Hero: the print slides out of the booth slot. */}
-      <div className="flex w-(--strip-w) max-w-full flex-col items-center lg:w-auto lg:pt-6" style={{ '--strip-w': `${stripW + 40}px` } as CSSProperties}>
+    <section className="flex flex-col items-center gap-6 px-4 pb-6 lg:h-full lg:flex-row lg:items-stretch lg:justify-center lg:gap-24 lg:px-8 lg:pb-8">
+      {/* Hero: the print slides out of the booth slot. Phones: at most about half the screen tall,
+          so the save buttons show without scrolling. */}
+      <div
+        className="flex w-[min(var(--strip-w),calc(48svh*var(--strip-a)+40px))] max-w-full flex-col items-center lg:w-auto lg:pt-6"
+        style={{ '--strip-w': `${stripW + 40}px`, '--strip-a': aspect } as CSSProperties}
+      >
         <div aria-hidden className="h-4 w-full rounded-full bg-stage" />
         <div className="-mt-2 w-full min-h-0 overflow-hidden px-5 pb-8 lg:flex-1">
           {stripUrl ? (
