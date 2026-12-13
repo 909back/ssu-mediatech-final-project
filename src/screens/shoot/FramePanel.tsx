@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -6,11 +6,24 @@ import { composeLayout } from '@/lib/compose'
 import type { Layout } from '@/lib/layouts'
 import { frameCellRects } from '@/lib/simpleFrame'
 import { CELL_RADIUS } from '@/lib/simpleFrameDraw'
-import { useApp, type Shot } from '@/store/useApp'
+import { useApp, type Decor, type Shot } from '@/store/useApp'
 import { cn } from '@/lib/utils'
 
-/** The frame every booth starts with (simple frame, forest green), not the user's later decoration. */
-const DEFAULT_DECOR = { ...useApp.getInitialState().decor, stickers: [], pen: [] }
+/**
+ * The frame part of the store's decor: background, theme and date. Stickers,
+ * user text, pen and the photo filter are left out, so the strip shows the bare
+ * frame and only redraws when one of these values changes.
+ */
+function useFrameDecor(): Decor {
+  const theme = useApp((s) => s.decor.theme)
+  const frameColor = useApp((s) => s.decor.frameColor)
+  const bgImage = useApp((s) => s.decor.bgImage)
+  const dateOn = useApp((s) => s.decor.dateOn)
+  return useMemo(
+    () => ({ theme, frameColor, bgImage, dateOn, colorFilter: 'none', text: '', stickers: [], pen: [] }),
+    [theme, frameColor, bgImage, dateOn],
+  )
+}
 
 interface FramePanelProps {
   layout: Layout
@@ -30,24 +43,26 @@ interface FramePanelProps {
 }
 
 /**
- * Empty simple frame drawn by composeLayout at the panel's pixel size. It only
- * depends on the layout and the size, so it is composed once per resize, never
- * per camera frame or per shot; the photos sit on top as DOM images.
+ * Empty frame drawn by composeLayout at the panel's pixel size. It depends on
+ * the layout, the size and the frame decor only, so it is never composed per
+ * camera frame or per shot; the photos sit on top as DOM images.
  */
-function useEmptyFrame(layout: Layout, eightShotMode: boolean, count: number, scale: number) {
-  const [frame, setFrame] = useState<{ key: string; canvas: HTMLCanvasElement } | null>(null)
+function useEmptyFrame(layout: Layout, eightShotMode: boolean, count: number, scale: number, decor: Decor) {
+  const [frame, setFrame] = useState<{ key: string; canvas: HTMLCanvasElement; dark: boolean } | null>(null)
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
   // Rounded so tiny panel size changes reuse the same render.
   const pxScale = Math.min(1, Math.ceil(scale * dpr * 20) / 20)
-  const key = `${layout.id}|${eightShotMode}|${count}|${pxScale}`
+  const key = `${layout.id}|${eightShotMode}|${count}|${pxScale}|${decor.theme}|${decor.frameColor}|${decor.dateOn}|${decor.bgImage?.length}:${decor.bgImage?.slice(-24)}`
 
   useEffect(() => {
     if (pxScale <= 0) return
     let cancelled = false
     const empty = Array.from({ length: count }, () => null)
-    composeLayout(empty, layout, DEFAULT_DECOR, { scale: pxScale, eightShotMode, stickers: false })
+    composeLayout(empty, layout, decor, { scale: pxScale, eightShotMode, stickers: false })
       .then((canvas) => {
-        if (!cancelled) setFrame({ key, canvas })
+        if (cancelled) return
+        const first = frameCellRects(layout, eightShotMode, decor.theme)[0]
+        setFrame({ key, canvas, dark: first ? isDarkAround(canvas, first, pxScale) : true })
       })
       .catch(() => {
         // Keep the plain card underneath; the cells still show numbers and photos.
@@ -55,13 +70,27 @@ function useEmptyFrame(layout: Layout, eightShotMode: boolean, count: number, sc
     return () => {
       cancelled = true
     }
-  }, [key, layout, eightShotMode, count, pxScale])
+  }, [key, layout, eightShotMode, count, pxScale, decor])
 
-  return frame?.key === key ? frame.canvas : null
+  return frame?.key === key ? frame : null
 }
 
 /**
- * The default frame drawn at small scale. Cells fill as shots land; the next
+ * True when the frame is dark in the margin left of a cell, where the
+ * next-cell outline is drawn; picks a light or dark outline once per render.
+ */
+function isDarkAround(canvas: HTMLCanvasElement, cell: { x: number; y: number; h: number }, s: number) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return true
+  const x = Math.max(0, Math.floor((cell.x - 10) * s))
+  const data = ctx.getImageData(x, Math.floor(cell.y * s), Math.max(1, Math.ceil(6 * s)), Math.max(1, Math.floor(cell.h * s))).data
+  let sum = 0
+  for (let i = 0; i < data.length; i += 4) sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]
+  return sum / (data.length / 4) < 140
+}
+
+/**
+ * The current frame (store decor, without stickers, text or pen) drawn at small scale. Cells fill as shots land; the next
  * empty cell has a dashed outline. In review, a click selects a cell and shows
  * "다시 찍기" for it.
  */
@@ -79,8 +108,11 @@ export default function FramePanel({
 }: FramePanelProps) {
   const reduceMotion = useReducedMotion()
   const scale = Math.min(maxWidth / layout.width, maxHeight / layout.height)
-  const rects = frameCellRects(layout, eightShotMode, 'basic')
-  const frame = useEmptyFrame(layout, eightShotMode, shots.length, scale)
+  const decor = useFrameDecor()
+  const rects = frameCellRects(layout, eightShotMode, decor.theme)
+  const rendered = useEmptyFrame(layout, eightShotMode, shots.length, scale, decor)
+  const frame = rendered?.canvas ?? null
+  const outline = !rendered || rendered.dark ? 'outline-paper' : 'outline-ink'
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -91,7 +123,8 @@ export default function FramePanel({
     el.getContext('2d')?.drawImage(frame, 0, 0)
   }, [frame])
 
-  const radius = CELL_RADIUS * scale
+  // compose rounds cells only in the simple frame
+  const radius = decor.theme === 'basic' ? CELL_RADIUS * scale : 0
 
   return (
     <div
@@ -115,8 +148,9 @@ export default function FramePanel({
             key={cell}
             className={cn(
               'absolute',
-              isNext && 'outline-2 outline-offset-2 outline-paper outline-dashed',
-              selected && 'outline-2 outline-offset-2 outline-paper',
+              isNext && 'outline-2 outline-offset-2 outline-dashed',
+              selected && 'outline-2 outline-offset-2',
+              (isNext || selected) && outline,
             )}
             style={{ left: r.x * scale, top: r.y * scale, width: r.w * scale, height: r.h * scale, borderRadius: radius }}
           >
