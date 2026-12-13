@@ -61,7 +61,7 @@ npm run preview  # 빌드 결과 미리 보기
 - ml5.js 1.x: handPose(손 제스처), faceMesh(얼굴 필터)
 - transformers.js(`@huggingface/transformers`) + RMBG-1.4: 스티커 배경 지우기(Web Worker, WebGPU 또는 wasm)
 - zustand(상태), motion(애니메이션), gifenc(GIF), MediaRecorder(WebM)
-- 글꼴: Pretendard Variable(앱에 포함), 심플 프레임용 Outfit, Instrument Serif Italic, DM Mono(앱에 포함)
+- 글꼴: Pretendard Variable(앱에 포함), 심플 프레임용 Outfit, DM Mono(앱에 포함)
 
 ## 폴더 구조
 
@@ -109,7 +109,7 @@ docs/            흐름 문서, 설계 문서, 기획서 수정사항
 ## 출처와 라이선스
 
 - 글꼴: [Pretendard](https://github.com/orioncactus/pretendard), SIL Open Font License 1.1(`src/assets/fonts/Pretendard-LICENSE.txt`)
-- 글꼴: [Outfit](https://github.com/Outfitio/Outfit-Fonts), [Instrument Serif](https://github.com/Instrument/instrument-serif), [DM Mono](https://github.com/googlefonts/dm-mono), 모두 SIL Open Font License 1.1(`src/assets/fonts/*-LICENSE.txt`)
+- 글꼴: [Outfit](https://github.com/Outfitio/Outfit-Fonts), [DM Mono](https://github.com/googlefonts/dm-mono), 모두 SIL Open Font License 1.1(`src/assets/fonts/*-LICENSE.txt`)
 - 캐릭터, 사용법 그림, 스티커, 프레임 그림은 팀이 만든 캐릭터를 바탕으로 Google Gemini 이미지 모델(Nano Banana Pro)로 생성했습니다.
 - 숭실대 캠퍼스 테마는 위키미디어 공용의 캠퍼스 사진을 참고해 새로 그렸습니다. 원본 사진은 저장소에 포함하지 않았고, 학교 로고와 교표는 쓰지 않았습니다.
 - 손과 얼굴 인식: [ml5.js](https://ml5js.org/)
