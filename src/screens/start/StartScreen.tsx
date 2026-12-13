@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animate, stagger } from 'motion'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Camera, Loader2, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { startCamera } from '@/lib/camera'
@@ -7,9 +8,36 @@ import { loadMl5 } from '@/lib/ml5'
 import { prefersReducedMotion } from '@/lib/motion'
 import { useApp } from '@/store/useApp'
 import StartError, { type StartErrorKind } from './StartError'
-import { asset } from '@/lib/utils'
+import { asset, cn } from '@/lib/utils'
+import { BANNERS, INTERVAL_MS, nextIndex } from './homeContent'
 
 const CAMERA_ERRORS: Record<string, StartErrorKind> = { denied: 'denied', notfound: 'notfound', error: 'camera' }
+
+/**
+ * Which example strip shows. Advances every INTERVAL_MS; holds while the pointer is on the
+ * strip or the tab is hidden, and never moves under reduced motion.
+ */
+function useStripCycle(count: number) {
+  const [index, setIndex] = useState(0)
+  const [reduced] = useState(prefersReducedMotion)
+  const [hover, setHover] = useState(false)
+  const [hidden, setHidden] = useState(() => document.hidden)
+
+  useEffect(() => {
+    const onVis = () => setHidden(document.hidden)
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  const paused = reduced || hover || hidden
+  useEffect(() => {
+    if (paused) return
+    const t = window.setTimeout(() => setIndex((i) => nextIndex(i, count)), INTERVAL_MS)
+    return () => window.clearTimeout(t)
+  }, [paused, index, count])
+
+  return { index, onPointerEnter: () => setHover(true), onPointerLeave: () => setHover(false) }
+}
 
 export default function StartScreen() {
   const goTo = useApp((s) => s.goTo)
@@ -24,7 +52,17 @@ export default function StartScreen() {
   const mounted = useRef(true)
   const startRef = useRef<HTMLButtonElement>(null)
   const heroRef = useRef<HTMLImageElement>(null)
-  const stripRef = useRef<HTMLImageElement>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const strip = useStripCycle(BANNERS.length)
+  const current = BANNERS[strip.index]
+  const reduceMotion = useReducedMotion()
+
+  // Fetch the other strips now so the first change does not wait on the network.
+  useEffect(() => {
+    BANNERS.forEach((b) => {
+      new Image().src = b.src
+    })
+  }, [])
   const itemsRef = useRef<HTMLDivElement>(null)
 
   const busy = loading || cameraStatus === 'requesting'
@@ -106,23 +144,47 @@ export default function StartScreen() {
           className="pointer-events-none absolute bottom-0 left-[2%] h-[80%] max-h-[640px] w-auto max-w-none select-none"
           draggable={false}
         />
-        <img
+        {/* Finished strips. Each new one drops in from above like a booth print; the old one fades. */}
+        <div
           ref={stripRef}
-          src={asset('/brand/sample-strip.webp')}
-          alt="도토리 네컷 예시 사진"
-          width={260}
-          height={1024}
-          className="absolute top-[8%] left-[66%] h-[74%] max-h-[560px] w-auto rotate-[4deg] rounded-[3px] shadow-(--shadow-card) select-none"
-          draggable={false}
-        />
+          onPointerEnter={strip.onPointerEnter}
+          onPointerLeave={strip.onPointerLeave}
+          className="absolute top-[8%] left-[66%] aspect-[1/3] h-[74%] max-h-[560px] rotate-[4deg]"
+        >
+          <AnimatePresence initial={false}>
+            <motion.img
+              key={current.key}
+              src={current.src}
+              alt={`도토리 네컷 예시 사진, ${current.label}`}
+              width={current.key === 'six' ? 720 : 360}
+              height={1080}
+              initial={{ opacity: 0, y: reduceMotion ? 0 : -40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
+              transition={
+                reduceMotion
+                  ? { duration: 0 }
+                  : { y: { type: 'spring', bounce: 0.25, duration: 0.7 }, opacity: { duration: 0.4, ease: 'easeOut' } }
+              }
+              className={cn(
+                'absolute rounded-[3px] shadow-(--shadow-card) select-none',
+                // The 2x3 sheet is wider than a 1x4 strip, so it shows smaller,
+                // centred on the same spot to stay clear of the text.
+                current.key === 'six' ? 'top-[18.75%] left-[-12.5%] aspect-[2/3] h-auto w-[125%] max-w-none' : 'inset-0 h-full w-full',
+              )}
+              draggable={false}
+            />
+          </AnimatePresence>
+        </div>
       </div>
 
       <div
         ref={itemsRef}
         className="flex flex-col px-4 py-8 lg:absolute lg:inset-y-0 lg:right-[7%] lg:w-[44%] lg:max-w-[520px] lg:justify-center lg:p-0"
       >
+        {/* The wordmark SVG has 20/687 of empty space on its left; the shift lines its first letter up with the text below. */}
         <h1 data-enter className="m-0 max-w-none">
-          <img draggable={false} src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px]" />
+          <img draggable={false} src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px] -translate-x-[2.9%]" />
         </h1>
         <p data-enter className="mt-6 text-xl text-ink-2">
           웹캠으로 찍고, 꾸미고, 저장해요.
