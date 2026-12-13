@@ -17,9 +17,25 @@ export const FRAME_COLORS: { value: string; label: string }[] = [
 
 /** Cards in the 프레임 tab: the two simple frame presets, then the illustrated themes. */
 export const THEME_CARDS: { key: string; label: string; theme: ThemeId; frameColor?: string }[] = [
-  { key: 'moss', label: '숲 초록', theme: 'basic', frameColor: '#3e5442' },
-  { key: 'cream', label: '크림', theme: 'basic', frameColor: '#f6efe4' },
+  { key: 'moss', label: '기본 찰칵', theme: 'basic', frameColor: '#3e5442' },
+  { key: 'cream', label: '기본 브이', theme: 'basic', frameColor: '#f6efe4' },
   { key: 'forest', label: '도토리 숲', theme: 'forest' },
   { key: 'campus', label: '숭실대 캠퍼스', theme: 'campus' },
   { key: 'autumn', label: '가을 낙엽', theme: 'autumn' },
+  { key: 'christmas', label: '크리스마스', theme: 'christmas', frameColor: '#1f4a33' },
 ]
+
+export type ChristmasArt = 'red' | 'green' | 'snow'
+
+/** Colors of the 크리스마스 theme. Each picks its own frame art; `frameColor` holds the choice. */
+export const CHRISTMAS_COLORS: { value: string; label: string; art: ChristmasArt }[] = [
+  { value: '#b3262e', label: '빨강', art: 'red' },
+  { value: '#1f4a33', label: '초록', art: 'green' },
+  { value: '#f6ecd9', label: '눈', art: 'snow' },
+]
+
+/** Which christmas art to draw for a frame color; anything else falls back to green. */
+export function christmasArt(frameColor: string): ChristmasArt {
+  const v = frameColor.toLowerCase()
+  return CHRISTMAS_COLORS.find((c) => c.value === v)?.art ?? 'green'
+}
