@@ -172,7 +172,7 @@ export default function ShootScreen() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  // --- frame sheet size: fits inside its panel with 16px padding on every side ---
+  // --- frame sheet size: fills the panel height, 24px above and below, 16px at the sides ---
   const panelRef = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState({ w: 0, h: 0 })
   useEffect(() => {
@@ -562,8 +562,8 @@ export default function ShootScreen() {
             selectedCell={selectedCell}
             onSelectCell={setSelectedCell}
             onRetake={retakeCell}
-            maxWidth={Math.max(0, Math.min(300, panel.w - 32))}
-            maxHeight={Math.max(0, Math.min(430, panel.h - 32))}
+            maxWidth={Math.max(0, panel.w - 32)}
+            maxHeight={Math.max(0, panel.h - 48)}
           />
           </div>
         </div>
