@@ -172,12 +172,14 @@ export default function DecorateScreen() {
   const rank = selected ? order.findIndex((s) => s.id === selected.id) : -1
 
   return (
-    <section className="flex flex-col gap-6 px-4 pb-6 lg:h-full lg:px-8 lg:pb-8">
-      <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row lg:gap-8">
-      <div className="relative flex h-[640px] min-w-0 shrink-0 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto lg:flex-1">
+    // Phones: one screen, no page scroll. The strip takes what is left above a fixed tool sheet
+    // (tool options, then the tab bar), like the VSCO and Instagram editors.
+    <section className="flex h-[calc(100dvh-var(--header-h))] flex-col gap-3 px-4 pb-3 lg:h-full lg:gap-6 lg:px-8 lg:pb-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-8">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto">
         {/* Zoom, top right of the preview card */}
         <div
-          className="absolute top-3 right-3 z-30 flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card)"
+          className="absolute top-2 right-2 z-30 flex items-center gap-0.5 lg:top-3 lg:right-3 rounded-full bg-card p-1 shadow-(--shadow-card)"
           role="group"
           aria-label="사진 크게 보기"
         >
@@ -188,7 +190,7 @@ export default function DecorateScreen() {
             type="button"
             onClick={() => setZoomIdx(0)}
             title="화면에 맞추기"
-            className="h-8 min-w-14 rounded-full px-2 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
+            className="h-11 min-w-14 rounded-full px-2 lg:h-8 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
           >
             {zoom === 1 ? '맞춤' : `${Math.round(zoom * 100)}%`}
           </button>
@@ -196,7 +198,7 @@ export default function DecorateScreen() {
             <ZoomIn />
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 px-8 pt-14 pb-2">
+        <div className="flex min-h-0 flex-1 px-4 pt-16 pb-16 lg:px-8 lg:pt-14 lg:pb-2">
           <DecoratePreview
             shots={shots}
             layout={layout}
@@ -212,9 +214,10 @@ export default function DecorateScreen() {
             onZoomStep={zoomStep}
           />
         </div>
-        <div className="flex h-16 shrink-0 items-center justify-center gap-4 px-6">
+        {/* Phones: floats in the band kept free under the photo, so the strip never resizes mid-drag. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex shrink-0 items-center justify-center gap-4 px-2 lg:pointer-events-auto lg:static lg:h-16 lg:px-6">
           {selected ? (
-            <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-(--shadow-card)">
+            <div className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card) lg:gap-1">
               <Button variant="ghost" size="icon-sm" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기 ( [ )" onClick={() => rotateSelected(-15)}>
                 <RotateCcw />
               </Button>
@@ -230,31 +233,36 @@ export default function DecorateScreen() {
               <span aria-hidden className="mx-1 h-5 w-px bg-rule-2" />
               <Button variant="ghost" size="sm" disabled={rank >= order.length - 1} onClick={() => reorder(1)}>
                 <ArrowUpToLine />
-                앞으로
+                <span className="max-lg:sr-only">앞으로</span>
               </Button>
               <Button variant="ghost" size="sm" disabled={rank <= 0} onClick={() => reorder(-1)}>
                 <ArrowDownToLine />
-                뒤로 보내기
+                <span className="max-lg:sr-only">뒤로 보내기</span>
               </Button>
               <Button variant="ghost" size="sm" onClick={deleteSelected}>
                 <Trash2 />
-                삭제
+                <span className="max-lg:sr-only">삭제</span>
               </Button>
             </div>
           ) : penActive ? (
-            <PenQuickBar
-              tool={penTool}
-              onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
-              canUndo={strokes.length > 0 || cleared !== null}
-              onUndo={undoPen}
-            />
+            // Phones show the same controls in the tool sheet right below, so the copy is left out.
+            <div className="contents max-lg:hidden">
+              <PenQuickBar
+                tool={penTool}
+                onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
+                canUndo={strokes.length > 0 || cleared !== null}
+                onUndo={undoPen}
+              />
+            </div>
           ) : tab === 'text' ? (
-            <TextQuickBar dateOn={decor.dateOn} text={decor.text} />
+            <div className="contents max-lg:hidden">
+              <TextQuickBar dateOn={decor.dateOn} text={decor.text} />
+            </div>
           ) : null}
         </div>
       </div>
 
-      <aside className="flex shrink-0 flex-col lg:w-[360px]">
+      <aside className="flex h-[clamp(220px,38dvh,340px)] shrink-0 flex-col lg:h-auto lg:w-[360px]">
         <Tabs
           value={tab}
           onValueChange={(v) => {
@@ -263,7 +271,8 @@ export default function DecorateScreen() {
           }}
           className="min-h-0 flex-1 gap-0"
         >
-          <div className="pb-5">
+          {/* Phones: the tab bar sits at the bottom, under the options it opens. */}
+          <div className="order-last pt-2 lg:order-none lg:pt-0 lg:pb-5">
             <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="frame">프레임</TabsTrigger>
               <TabsTrigger value="filter">필터</TabsTrigger>
@@ -272,7 +281,7 @@ export default function DecorateScreen() {
               <TabsTrigger value="pen">펜</TabsTrigger>
             </TabsList>
           </div>
-          <div ref={panelScrollRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1 pb-5">
+          <div ref={panelScrollRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1 pb-3 lg:pb-5">
             <TabsContent value="frame">
               <FramePanel shots={shots} layout={layout} eightShotMode={eightShotMode} decor={decor} />
             </TabsContent>

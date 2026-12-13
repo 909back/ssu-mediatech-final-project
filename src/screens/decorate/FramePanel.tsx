@@ -51,7 +51,7 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
               aria-pressed={colorActive && decor.frameColor.toLowerCase() === c.value}
               onClick={() => updateDecor({ frameColor: c.value, theme: 'basic', bgImage: null })}
               className={cn(
-                'size-10 rounded-full border border-rule-2 transition-transform hover:scale-105',
+                'size-11 rounded-full border border-rule-2 transition-transform hover:scale-105 lg:size-10',
                 colorActive && decor.frameColor.toLowerCase() === c.value && selectedRing,
               )}
               style={{ backgroundColor: c.value }}
