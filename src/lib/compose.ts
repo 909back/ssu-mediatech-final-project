@@ -45,7 +45,7 @@ import { ensureSimpleFonts } from '@/lib/simpleFonts'
 import { applyColorFilter } from '@/lib/filters'
 import type { Decor, Shot, Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
-import { christmasArt } from '@/lib/framePresets'
+import { frameArtFiles } from '@/lib/framePresets'
 import { penLayerCanvas } from '@/lib/pen'
 
 /* ------------------------------------------------------------------ types -- */
@@ -74,27 +74,22 @@ export interface ComposeOptions {
 export { FRAME_COLORS } from '@/lib/framePresets'
 
 /**
- * Illustrated frame art, one image per theme per canvas size:
- * public/frames/<theme>-<w>x<h>.webp. Art lives only in the margins and the
- * footer corners. They are opaque backgrounds ('basic' is the simple frame,
- * drawn in code by simpleFrameDraw.ts). Missing images fall back to the
- * procedural drawing.
+ * Illustrated frame art (paths in framePresets.frameArtFiles). The bg image is
+ * opaque and fills the canvas; 도토리 숲, 숭실대 캠퍼스, 가을 낙엽 and 크리스마스 add
+ * a transparent ornament layer drawn over the photos, so motifs cross the photo
+ * edges ('basic' is the simple frame, drawn in code by simpleFrameDraw.ts).
+ * A missing bg image falls back to the procedural drawing; a missing ornament
+ * layer is skipped.
  */
-const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['forest', 'campus', 'retro', 'autumn'])
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
 
 function frameArtSrc(L: Layout, theme: string, frameColor: string): { src: string; overlay?: string; inset: number } | null {
   const size = `${L.width}x${L.height}`
   if (!(size in FRAME_ART_INSET)) return null
-  // 크리스마스 comes in two layers per color and layout: -bg goes under the photos, -ornaments
-  // (transparent) over them, so the garland hangs over the photo corners.
-  if (theme === 'christmas') {
-    const base = `/frames/christmas-${christmasArt(frameColor)}-${L.id}`
-    return { src: asset(`${base}-bg.webp`), overlay: asset(`${base}-ornaments.webp`), inset: FRAME_ART_INSET[size] }
-  }
-  if (!FRAME_ART_THEMES.has(theme)) return null
-  return { src: asset(`/frames/${theme}-${size}.webp`), inset: FRAME_ART_INSET[size] }
+  const files = frameArtFiles(L, theme, frameColor)
+  if (!files) return null
+  return { src: asset(files.src), overlay: files.overlay && asset(files.overlay), inset: FRAME_ART_INSET[size] }
 }
 
 const CHARACTER = asset('/brand/character.webp')
@@ -417,7 +412,7 @@ interface BgEntry {
   key: string
   canvas: HTMLCanvasElement
   sideInset: number
-  /** Ornament layer drawn over the photos (크리스마스). */
+  /** Ornament layer drawn over the photos (숲, 캠퍼스, 가을 낙엽, 크리스마스). */
   overlay?: HTMLCanvasElement
 }
 const bgCache: BgEntry[] = []
