@@ -133,8 +133,8 @@ export default function StartScreen() {
 
   return (
     <section aria-label="시작" className="relative w-full overflow-hidden bg-background lg:h-full lg:min-h-[640px]">
-      {/* The character with the strip it took, on the left. */}
-      <div className="relative h-[440px] lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:w-[52%]">
+      {/* The character with the strip it took, on the left. Phones: capped so 촬영 시작 shows without scrolling. */}
+      <div className="relative h-[min(440px,40svh)] lg:absolute lg:inset-y-0 lg:left-0 lg:h-auto lg:w-[52%]">
         <img
           ref={heroRef}
           src={asset('/brand/character.webp')}
@@ -180,17 +180,17 @@ export default function StartScreen() {
 
       <div
         ref={itemsRef}
-        className="flex flex-col px-4 py-8 lg:absolute lg:inset-y-0 lg:right-[7%] lg:w-[44%] lg:max-w-[520px] lg:justify-center lg:p-0"
+        className="flex flex-col px-4 pt-4 pb-8 lg:absolute lg:inset-y-0 lg:right-[7%] lg:w-[44%] lg:max-w-[520px] lg:justify-center lg:p-0"
       >
         {/* The wordmark SVG has 20/687 of empty space on its left; the shift lines its first letter up with the text below. */}
         <h1 data-enter className="m-0 max-w-none">
-          <img draggable={false} src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[440px] -translate-x-[2.9%]" />
+          <img draggable={false} src={asset('/brand/wordmark.svg')} alt="도토리네컷" width={687} height={195} className="h-auto w-full max-w-[260px] -translate-x-[2.9%] lg:max-w-[440px]" />
         </h1>
-        <p data-enter className="mt-6 text-xl text-ink-2">
+        <p data-enter className="mt-3 text-lg text-ink-2 lg:mt-6 lg:text-xl">
           웹캠으로 찍고, 꾸미고, 저장해요.
         </p>
 
-        <div data-enter className="mt-10 flex flex-col justify-start lg:min-h-[210px]">
+        <div data-enter className="mt-6 flex flex-col lg:mt-10 justify-start lg:min-h-[210px]">
           {showError || showRetrying ? (
             <StartError kind={errorKind ?? lastKind} busy={showRetrying} onRetry={handleStart} />
           ) : (
