@@ -26,3 +26,4 @@ dist-ssr
 # Local design-tool files, not published
 .hallmark/
 docs/hallmark-brief.md
+docs/superpowers/
