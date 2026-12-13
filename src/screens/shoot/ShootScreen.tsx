@@ -76,6 +76,15 @@ const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'squirrel', label: '다람쥐', Icon: Squirrel },
 ]
 
+/** Squirrel poses for the "포즈 바꿔요!" badge: circle-cropped art that pops out above its circle. */
+const BADGE_POSES = ['vsign', 'camera', 'wink', 'heart', 'cheeks', 'wave'].map((p) => asset(`/brand/poses/badge-${p}.webp`))
+
+/** A random badge pose other than the one shown last. */
+function pickPose(prev: string | null) {
+  const pool = BADGE_POSES.filter((p) => p !== prev)
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
 /** Dev only: ?badge=pose or ?badge=count holds the on-preview badge still over a sample photo, for design renders. */
 const DEV_BADGE = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('badge') : null
 
@@ -142,6 +151,7 @@ export default function ShootScreen() {
   const [shotNo, setShotNo] = useState<number | null>(DEV_BADGE ? 1 : null)
   /** Between two shots of one session: "포즈 바꿔요". */
   const [between, setBetween] = useState(DEV_BADGE === 'pose')
+  const [pose, setPose] = useState<string>(() => pickPose(null))
   /** Text for the one screen-reader live region (stays mounted, only its text changes). */
   const [announce, setAnnounce] = useState('')
   const [selectedCell, setSelectedCell] = useState<number | null>(null)
@@ -255,6 +265,7 @@ export default function ShootScreen() {
         const more = selectNextEmptyIndex(useApp.getState()) >= 0
         setAnnounce(more ? `${index + 1}번째 컷 찍었어요. 포즈를 바꿔요.` : '다 찍었어요')
         if (!more) break
+        setPose(pickPose)
         setBetween(true)
         await wait(PAUSE_AFTER_SHOT_MS)
         if (token.cancelled) return
@@ -272,6 +283,11 @@ export default function ShootScreen() {
       startCooldown()
     }
   }, [cell.w, cell.h, clip, flash, resetHold, startCooldown])
+
+  // Load every badge pose up front so the first "포즈 바꿔요!" does not flash in empty.
+  useEffect(() => {
+    for (const src of BADGE_POSES) new Image().src = src
+  }, [])
 
   // Stop a running session when leaving the screen.
   useEffect(
@@ -471,11 +487,12 @@ export default function ShootScreen() {
           )}
           {(count !== null || between) && (
             <div className="pointer-events-none absolute top-4 left-4 z-10 lg:top-5 lg:left-5" aria-hidden>
-              <div className="flex items-center gap-2.5 rounded-full bg-ink/60 py-1.5 pr-4 pl-1.5 text-paper backdrop-blur-sm">
+              {/* The 44px circle sits 6px from the pill's round end on every side (concentric). */}
+              <div className="flex items-center gap-3 rounded-full bg-ink/60 py-1.5 pr-5 pl-1.5 text-paper backdrop-blur-sm">
                 {count !== null ? (
                   <motion.span
                     key={count}
-                    className="grid size-11 place-items-center rounded-full bg-paper/15 text-3xl leading-none font-extrabold tabular-nums"
+                    className="grid size-11 shrink-0 place-items-center rounded-full bg-paper/15 text-3xl leading-none font-extrabold tabular-nums"
                     initial={reduceMotion ? false : { opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
@@ -483,7 +500,21 @@ export default function ShootScreen() {
                     {count}
                   </motion.span>
                 ) : (
-                  <img src={asset('/brand/face.webp')} alt="" width={44} height={35} draggable={false} className="h-9 w-auto select-none" />
+                  <span className="relative size-11 shrink-0 rounded-full bg-paper/15">
+                    {/* The art is 130% of the circle wide and sits on its bottom: head and paws rise above it. */}
+                    <motion.img
+                      key={pose}
+                      src={pose}
+                      alt=""
+                      width={208}
+                      height={200}
+                      draggable={false}
+                      className="absolute bottom-0 -left-[15%] h-auto w-[130%] max-w-none origin-bottom select-none"
+                      initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                  </span>
                 )}
                 <span className="flex flex-col leading-tight">
                   <span className="text-base font-bold">{count !== null ? '찍을게요' : '포즈 바꿔요!'}</span>
