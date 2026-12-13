@@ -68,7 +68,8 @@ flowchart LR
 
 ### 4. Decorate (`decorate`)
 Canvas preview of the composed frame in the center; tool panel on the right with tabs:
-- 프레임: color (8 presets + picker), background image, preset themes (기본, 도토리 숲, 숭실대 캠퍼스, 레트로 픽셀, 가을 낙엽), drawn from illustrated frame images in public/frames/ (procedural fallback if an image fails to load).
+- 프레임: color (8 presets: 하양, 크림, 세이지, 흐린 하늘, 말린 장미, 숲 초록, 남색, 먹색, plus a picker), background image, and 6 theme cards: 숲 초록 and 크림 (the simple frame in those colors), then 도토리 숲, 숭실대 캠퍼스, 레트로 픽셀, 가을 낙엽 (illustrated frame images in public/frames/, procedural fallback if an image fails to load). New sessions start on 숲 초록.
+  - Simple frame (theme `basic`): DOTORI / 4CUT PHOTO header with the date, vertical DOTORI in the left margin, footer copy "remember us / just like this" (replaced by the 글자 tab text) and one squirrel pose. Color and background photo apply to it; ink switches light or brown by background brightness. Forest green uses the camera pose, everything else the V-sign pose; cream adds paper texture.
 - 필터: 4 color filters, applied to all shots.
 - 스티커: upload image → auto background removal (tolerance slider 0–120) → move, resize, rotate, layer order, delete (Delete key).
 - 글자: date stamp on/off, custom text (auto black/white contrast).
