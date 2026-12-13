@@ -496,23 +496,37 @@ function formatDate(d: Date) {
   return `${d.getFullYear()}.${mm}.${dd}`
 }
 
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
-  if (ctx.measureText(text).width <= maxW) return text
-  let t = text
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxW) t = t.slice(0, -1)
-  return `${t}…`
+/** Split into user-visible characters, so an emoji is never cut in half. */
+function chars(text: string): string[] {
+  if (typeof Intl !== 'undefined' && 'Segmenter' in Intl) {
+    return Array.from(new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(text), (s) => s.segment)
+  }
+  return Array.from(text)
 }
 
-/** Split into two lines at the space nearest the middle, or at the middle character. */
-function splitTwo(text: string): [string, string] {
-  const mid = text.length / 2
-  let at = -1
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === ' ' && (at < 0 || Math.abs(i - mid) < Math.abs(at - mid))) at = i
-  }
-  if (at > 0) return [text.slice(0, at).trim(), text.slice(at + 1).trim()]
-  const cut = Math.ceil(mid)
-  return [text.slice(0, cut), text.slice(cut)]
+function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
+  if (ctx.measureText(text).width <= maxW) return text
+  const cs = chars(text)
+  while (cs.length > 1 && ctx.measureText(`${cs.join('')}…`).width > maxW) cs.pop()
+  return `${cs.join('')}…`
+}
+
+/** Two-line splits at a space, the one nearest the middle first. */
+function spaceSplits(text: string): [string, string][] {
+  const cs = chars(text)
+  const mid = cs.length / 2
+  return cs
+    .map((c, i) => (c === ' ' ? i : -1))
+    .filter((i) => i > 0 && i < cs.length - 1)
+    .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid))
+    .map((i) => [cs.slice(0, i).join('').trim(), cs.slice(i + 1).join('').trim()])
+}
+
+/** Two-line split at the middle character. Korean may break between any syllables. */
+function middleSplit(text: string): [string, string] {
+  const cs = chars(text)
+  const cut = Math.ceil(cs.length / 2)
+  return [cs.slice(0, cut).join('').trim(), cs.slice(cut).join('').trim()]
 }
 
 /**
@@ -520,6 +534,10 @@ function splitTwo(text: string): [string, string] {
  * lines, and only cut it with "…" as a last resort. The 1x4 footer leaves
  * about 250 px between the corner art, which holds ~6 Korean characters at the
  * full 38 px, so a 20-character phrase needs both steps.
+ *
+ * Two lines break at a space when one fits, else at the middle character, so
+ * a space near one end ("우리 미디어앤테크기말프로젝트") does not leave one
+ * long line that has to be cut.
  */
 function fitFooterText(
   ctx: CanvasRenderingContext2D,
@@ -528,18 +546,24 @@ function fitFooterText(
   f: number,
 ): { size: number; lines: string[] } {
   const font = (size: number) => `700 ${size}px ${FONT}`
-  for (let size = 38 * f; size >= 28 * f; size -= 2 * f) {
-    ctx.font = font(size)
-    if (ctx.measureText(text).width <= maxW) return { size, lines: [text] }
+  // Integer steps: subtracting 2 * f each time drifts and can skip the last size.
+  for (let s = 38; s >= 28; s -= 2) {
+    ctx.font = font(s * f)
+    if (ctx.measureText(text).width <= maxW) return { size: s * f, lines: [text] }
   }
-  const two = splitTwo(text)
-  for (let size = 30 * f; size >= 24 * f; size -= 2 * f) {
-    ctx.font = font(size)
-    if (two.every((l) => ctx.measureText(l).width <= maxW)) return { size, lines: two }
+  for (const two of [...spaceSplits(text), middleSplit(text)]) {
+    for (let s = 30; s >= 24; s -= 2) {
+      ctx.font = font(s * f)
+      if (two.every((l) => ctx.measureText(l).width <= maxW)) return { size: s * f, lines: two }
+    }
   }
+  // Too long even at the smallest size: fill the first line, cut only the second.
   const size = 24 * f
   ctx.font = font(size)
-  return { size, lines: two.map((l) => fitText(ctx, l, maxW)) }
+  const cs = chars(text)
+  let n = 1
+  while (n < cs.length && ctx.measureText(cs.slice(0, n + 1).join('')).width <= maxW) n++
+  return { size, lines: [cs.slice(0, n).join('').trim(), fitText(ctx, cs.slice(n).join('').trim(), maxW)] }
 }
 
 /** Width the footer phrase may use on this layout and background. */
