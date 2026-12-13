@@ -65,17 +65,7 @@ export interface ComposeOptions {
 
 /* ------------------------------------------------------------- presets -- */
 
-/** Frame color presets (data for the 프레임 tab). */
-export const FRAME_COLORS: { value: string; label: string }[] = [
-  { value: '#ffffff', label: '하양' },
-  { value: '#f6efe4', label: '크림' },
-  { value: '#1d1d1f', label: '검정' },
-  { value: '#7b481e', label: '도토리' },
-  { value: '#f7c6d3', label: '분홍' },
-  { value: '#bfe0f5', label: '하늘' },
-  { value: '#cdebd5', label: '민트' },
-  { value: '#d9cff2', label: '라벤더' },
-]
+export { FRAME_COLORS } from '@/lib/framePresets'
 
 export const THEMES: { id: ThemeId; label: string }[] = [
   { id: 'basic', label: '기본' },

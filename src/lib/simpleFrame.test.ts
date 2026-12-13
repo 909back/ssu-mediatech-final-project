@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cellAspect, cellRects, getLayout, type LayoutId, type Rect } from '@/lib/layouts'
-import { frameCellRects, simpleGeometry } from '@/lib/simpleFrame'
+import { FRAME_COLORS } from '@/lib/framePresets'
+import { fitFooterText, frameCellRects, simpleGeometry, simpleStyle } from '@/lib/simpleFrame'
 
 const CASES: [LayoutId, boolean][] = [
   ['1x4', false],
@@ -50,3 +51,49 @@ describe('simpleGeometry', () => {
     expect(frameCellRects(L, false, 'basic')).toEqual(simpleGeometry(L, false).cells)
   })
 })
+
+describe('simpleStyle', () => {
+  it('forest preset', () =>
+    expect(simpleStyle('#3E5442')).toMatchObject({ ink: '#f4ecdc', cell: '#f3ebdd', pose: 'camera', paper: false }))
+  it('cream preset', () =>
+    expect(simpleStyle('#f6efe4')).toMatchObject({ ink: '#7b481e', cell: '#e9e2d5', pose: 'vsign', paper: true }))
+  it('navy and charcoal are dark', () => {
+    expect(simpleStyle('#2d3a4f').ink).toBe('#f4ecdc')
+    expect(simpleStyle('#2e2c29').ink).toBe('#f4ecdc')
+  })
+  it('sage and white are light', () => {
+    expect(simpleStyle('#c7cfb7').ink).toBe('#7b481e')
+    expect(simpleStyle('#ffffff').ink).toBe('#7b481e')
+  })
+  it('bg photo luminance decides ink, never camera or paper', () => {
+    expect(simpleStyle('#3e5442', 0.17)).toMatchObject({ ink: '#f4ecdc', pose: 'vsign', paper: false })
+    expect(simpleStyle('#f6efe4', 0.19)).toMatchObject({ ink: '#7b481e', pose: 'vsign', paper: false })
+  })
+})
+
+describe('fitFooterText', () => {
+  const measure = (s: string, _f: 'serif' | 'sans', size: number) => [...s].length * size * 0.6
+  it('empty text gives the default two lines', () =>
+    expect(fitFooterText('  ', 300, measure)).toEqual({ lines: ['remember us', 'just like this'], font: 'serif', size: 27 }))
+  it('short text stays one line at full size', () =>
+    expect(fitFooterText('우리 첫 네컷', 300, measure)).toMatchObject({ lines: ['우리 첫 네컷'], size: 27 }))
+  it('long text shrinks, then wraps, then ellipsizes, never wider than maxW', () => {
+    for (const t of ['숭실대 미디어앤테크 기말 프로젝트 촬영', 'AAAAAAAAAAAAAAAAAAAA', '🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️']) {
+      const r = fitFooterText(t, 200, measure)
+      expect(r.size).toBeGreaterThanOrEqual(16)
+      expect(r.lines.length).toBeLessThanOrEqual(2)
+      for (const l of r.lines) expect(measure(l, 'sans', r.size)).toBeLessThanOrEqual(200)
+    }
+  })
+  it('text too long for two lines ends with an ellipsis', () => {
+    const r = fitFooterText('B'.repeat(60), 200, measure)
+    expect(r.lines).toHaveLength(2)
+    expect(r.lines[1].endsWith('…')).toBe(true)
+    expect(r.size).toBe(16)
+  })
+})
+
+it('palette matches the approved eight', () =>
+  expect(FRAME_COLORS.map((c) => c.value)).toEqual([
+    '#ffffff', '#f6efe4', '#c7cfb7', '#cfdbe2', '#e8cfc8', '#3e5442', '#2d3a4f', '#2e2c29',
+  ]))

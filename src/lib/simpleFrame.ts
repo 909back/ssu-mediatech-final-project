@@ -93,3 +93,128 @@ export function simpleGeometry(layout: Layout, eightShotMode = false, poseAspect
 export function frameCellRects(layout: Layout, eightShotMode: boolean, theme: ThemeId): CellRect[] {
   return theme === 'basic' ? simpleGeometry(layout, eightShotMode).cells : cellRects(layout, eightShotMode)
 }
+
+/* ---------------------------------------------------------------- style -- */
+
+export type PoseId = 'camera' | 'vsign'
+
+export interface SimpleStyle {
+  ink: string
+  /** ink at reduced opacity, as rgba() */
+  soft: string
+  /** placeholder color of an empty cell */
+  cell: string
+  pose: PoseId
+  /** draw the cream paper texture instead of a flat color */
+  paper: boolean
+}
+
+const FOREST = '#3e5442'
+const CREAM = '#f6efe4'
+const LIGHT_INK = '#f4ecdc'
+const DARK_INK = '#7b481e'
+const DARK_LUMINANCE = 0.18
+
+function rgbOf(hex: string): [number, number, number] {
+  let h = hex.replace('#', '').trim()
+  if (h.length === 3) h = [...h].map((c) => c + c).join('')
+  const n = parseInt(h.slice(0, 6), 16)
+  return Number.isNaN(n) ? [255, 255, 255] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+
+/** WCAG relative luminance, 0 (black) to 1 (white). */
+export function relativeLuminance(hex: string): number {
+  const lin = (v: number) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const [r, g, b] = rgbOf(hex)
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+const rgba = (hex: string, a: number) => `rgba(${rgbOf(hex).join(', ')}, ${a})`
+
+/**
+ * Ink, cell color and pose for a background.
+ * bgLuminance: pass the sampled luminance when a background photo is used.
+ */
+export function simpleStyle(frameColor: string, bgLuminance?: number): SimpleStyle {
+  const color = frameColor.toLowerCase()
+  const photo = bgLuminance !== undefined
+  const dark = (photo ? bgLuminance : relativeLuminance(color)) < DARK_LUMINANCE
+  const ink = dark ? LIGHT_INK : DARK_INK
+  let cell: string
+  if (photo || dark) cell = dark ? '#f3ebdd' : '#e9e2d5'
+  else if (color === CREAM) cell = '#e9e2d5'
+  else {
+    const [r, g, b] = rgbOf(color).map((v) => Math.round(v * 0.93))
+    cell = `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
+  }
+  return {
+    ink,
+    soft: rgba(ink, dark ? 0.6 : 0.55),
+    cell,
+    pose: !photo && color === FOREST ? 'camera' : 'vsign',
+    paper: !photo && color === CREAM,
+  }
+}
+
+/* --------------------------------------------------------- footer copy -- */
+
+export type CopyFont = 'serif' | 'sans'
+export interface FooterLines {
+  lines: string[]
+  font: CopyFont
+  size: number
+}
+export type MeasureText = (s: string, font: CopyFont, size: number) => number
+
+export const DEFAULT_COPY = ['remember us', 'just like this']
+
+const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].map((g) => g.segment)
+
+/** Longest grapheme prefix of `parts` that fits, as a count. */
+function fitCount(parts: string[], fits: (s: string) => boolean) {
+  let n = parts.length
+  while (n > 0 && !fits(parts.slice(0, n).join(''))) n--
+  return n
+}
+
+/**
+ * User copy for the footer: one line, shrinking from 27 to 16 (times scale),
+ * then two lines at 16, then an ellipsis. Empty copy gives the default two lines.
+ */
+export function fitFooterText(text: string, maxW: number, measure: MeasureText, scale = 1): FooterLines {
+  const t = text.trim()
+  if (!t) return { lines: DEFAULT_COPY, font: 'serif', size: 27 * scale }
+  const max = 27 * scale
+  const min = 16 * scale
+  for (let size = max; size >= min; size -= scale) {
+    if (measure(t, 'sans', size) <= maxW) return { lines: [t], font: 'sans', size }
+  }
+  const size = min
+  const fits = (s: string) => measure(s, 'sans', size) <= maxW
+
+  // Prefer a break at a space where both halves fit, the most balanced one.
+  const words = t.split(/\s+/)
+  let best: string[] | null = null
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' ')
+    const b = words.slice(i).join(' ')
+    if (fits(a) && fits(b)) {
+      if (!best || Math.abs(a.length - b.length) < Math.abs(best[0].length - best[1].length)) best = [a, b]
+    }
+  }
+  if (best) return { lines: best, font: 'sans', size }
+
+  // Otherwise break by grapheme, and ellipsize the second line if it still overflows.
+  const parts = graphemes(t)
+  const n1 = Math.max(1, fitCount(parts, fits))
+  const first = parts.slice(0, n1).join('').trimEnd()
+  const rest = parts.slice(n1).join('').trimStart()
+  if (!rest) return { lines: [first], font: 'sans', size }
+  if (fits(rest)) return { lines: [first, rest], font: 'sans', size }
+  const restParts = graphemes(rest)
+  const n2 = fitCount(restParts, (s) => fits(`${s}…`))
+  return { lines: [first, `${restParts.slice(0, n2).join('').trimEnd()}…`], font: 'sans', size }
+}
