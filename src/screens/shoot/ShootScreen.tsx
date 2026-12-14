@@ -148,6 +148,8 @@ export default function ShootScreen() {
   const session = useRef<{ cancelled: boolean } | null>(null)
   /** Set while the back dialog is open; a running session waits on it. */
   const paused = useRef<Promise<void> | null>(null)
+  /** Counts every opening of the back dialog, so a wait can tell it opened and closed meanwhile. */
+  const pauseCount = useRef(0)
   const cooldownUntil = useRef(0)
   /** False after a gesture fires or a session ends, until the palm is lowered once. */
   const gestureArmed = useRef(true)
@@ -218,6 +220,7 @@ export default function ShootScreen() {
   // screen resumes the wait, and the session then checks whether it was cancelled.
   useEffect(() => {
     if (!confirmBack) return
+    pauseCount.current += 1
     let resume!: () => void
     paused.current = new Promise<void>((r) => (resume = r))
     return () => {
@@ -267,11 +270,12 @@ export default function ShootScreen() {
         for (let n = state.countdownSec; n >= 1; n--) {
           setCount(n)
           setAnnounce(String(n))
+          const pausesBefore = pauseCount.current
           await wait(1000)
-          const wasPaused = paused.current !== null
           if (!(await keepGoing())) return
-          // Start this shot's countdown over after the dialog closes.
-          if (wasPaused) n = state.countdownSec + 1
+          // The dialog opened during this second (even if it closed again): start this
+          // shot's countdown over.
+          if (pauseCount.current !== pausesBefore) n = state.countdownSec + 1
         }
         setCount(null)
         const instance = p5Ref.current
