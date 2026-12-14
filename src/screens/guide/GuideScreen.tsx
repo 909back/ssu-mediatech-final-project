@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { ArrowLeft, Camera } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,9 +9,25 @@ import { useBrowserBack } from '@/hooks/useLeaveGuard'
 const ILLUSTRATION_SIZE = 360
 const RETRY_MS = 2000
 
+// `touch`: phones and tablets, where hand gestures start off, only hear about the button.
 const STEPS = [
-  { src: asset('/brand/guide/gesture-palm.webp'), alt: '손바닥을 편 다람쥐', text: '손바닥을 펴면 시작해요' },
+  {
+    src: asset('/brand/guide/gesture-palm.webp'),
+    alt: '손바닥을 편 다람쥐',
+    text: '손바닥을 펴면 시작해요',
+    touch: '촬영 버튼을 누르면 시작해요',
+  },
 ]
+
+/** Copy for a mouse (computer) or a touch screen, switched by the same pointer-coarse rule as the rest of the app. */
+function ByPointer({ mouse, touch }: { mouse: string; touch: string }) {
+  return (
+    <>
+      <span className="pointer-coarse:hidden">{mouse}</span>
+      <span className="hidden pointer-coarse:inline">{touch}</span>
+    </>
+  )
+}
 
 /**
  * Shows a gray box while the file is missing and retries until it loads,
@@ -32,9 +48,10 @@ function Illustration({ src, alt }: { src: string; alt: string }) {
   }, [failed])
 
   return (
+    // Phones: shrinks with the viewport so the buttons stay on the first screen.
     <div
-      className="relative overflow-hidden rounded-(--radius-card) bg-paper-2"
-      style={{ width: ILLUSTRATION_SIZE, height: ILLUSTRATION_SIZE }}
+      className="relative aspect-square w-[min(var(--ill),100%,38svh)] overflow-hidden rounded-(--radius-card) bg-paper-2 lg:size-(--ill)"
+      style={{ '--ill': `${ILLUSTRATION_SIZE}px` } as CSSProperties}
     >
       {!failed && (
         <img
@@ -103,24 +120,27 @@ export default function GuideScreen() {
     <section aria-labelledby="guide-title" className="flex flex-col px-4 pb-6 lg:h-full lg:px-8 lg:pb-8">
       <motion.div className="lg:pt-6" {...enter(0)}>
         <h1 id="guide-title" className="text-3xl font-extrabold tracking-tight text-ink">
-          손으로 찍어요
+          <ByPointer mouse="손으로 찍어요" touch="버튼으로 찍어요" />
         </h1>
       </motion.div>
 
-      <ol className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-10 py-8 md:flex-row md:gap-16">
+      <ol className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-10 py-6 md:flex-row md:gap-16 lg:py-8">
         {STEPS.map((step, i) => (
-          <motion.li key={step.src} className="flex flex-col items-center gap-5" {...enter(0.08 + i * 0.08)}>
+          <motion.li key={step.src} className="flex w-full flex-col items-center gap-4 lg:w-auto lg:gap-5" {...enter(0.08 + i * 0.08)}>
             <Illustration src={step.src} alt={step.alt} />
-            <p className="text-2xl font-semibold text-ink">{step.text}</p>
+            <p className="text-2xl font-semibold text-ink">
+              <ByPointer mouse={step.text} touch={step.touch} />
+            </p>
           </motion.li>
         ))}
       </ol>
 
-      <motion.p className="text-center text-base text-ink-2" {...enter(0.24)}>
+      {/* Computers only: on a touch screen the step above already names the button. */}
+      <motion.p className="text-center text-base text-ink-2 pointer-coarse:hidden" {...enter(0.24)}>
         손바닥 대신 버튼이나 스페이스 바로 찍어도 돼요.
       </motion.p>
 
-      <div className="mt-6 flex w-full shrink-0 items-center justify-between gap-3">
+      <div className="sticky bottom-0 z-30 -mx-4 mt-4 flex w-auto shrink-0 items-center justify-between gap-3 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:mt-6 lg:w-full lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <Button variant="ghost" size="action" onClick={() => leave('frame')}>
           <ArrowLeft />
           뒤로

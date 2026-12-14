@@ -61,12 +61,15 @@ export function exportFilename(ext: string, date = new Date()): string {
 /** shared: went to the share sheet · downloaded: saved as a file · cancelled: share sheet closed. */
 export type SaveResult = 'shared' | 'downloaded' | 'cancelled'
 
+/** Phones and tablets: their save buttons already open the share sheet. */
+const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches
+
 /** Phones and tablets: the share sheet is the way into Photos. Desktops keep a plain download. */
 function canShareFile(file: File): boolean {
   return (
     typeof navigator.share === 'function' &&
     typeof navigator.canShare === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches &&
+    isTouchDevice() &&
     !isKiosk() && // booth laptop: the share sheet would show the operator's accounts
     navigator.canShare({ files: [file] })
   )
@@ -85,6 +88,42 @@ async function saveBlob(blob: Blob, filename: string): Promise<SaveResult> {
   }
   downloadBlob(blob, filename)
   return 'downloaded'
+}
+
+/**
+ * True on a computer that can hand an image file to the OS share sheet
+ * (Safari and Chrome on Mac, Chrome on Windows). False on phones and tablets,
+ * where saving already opens the sheet, and in booth mode, where the sheet
+ * would show the operator's accounts.
+ */
+export function canShareImages(): boolean {
+  if (
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function' ||
+    isTouchDevice() ||
+    isKiosk()
+  ) {
+    return false
+  }
+  try {
+    return navigator.canShare({ files: [new File([''], 'check.png', { type: 'image/png' })] })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Open the share sheet with a file made on this device. Call it straight from
+ * the click, with the file ready: the sheet needs a fresh tap.
+ */
+export async function shareFile(file: File): Promise<'shared' | 'cancelled'> {
+  try {
+    await navigator.share({ files: [file], title: '도토리네컷' })
+    return 'shared'
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled'
+    throw wrap(err)
+  }
 }
 
 function downloadBlob(blob: Blob, filename: string) {
