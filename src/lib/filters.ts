@@ -78,8 +78,9 @@ export function applyColorFilter(
   if (!id || id === 'none' || !COLOR_FILTERS.some((f) => f.id === id)) return
   const rx = Math.max(0, Math.round(x))
   const ry = Math.max(0, Math.round(y))
-  const rw = Math.min(ctx.canvas.width - rx, Math.round(w))
-  const rh = Math.min(ctx.canvas.height - ry, Math.round(h))
+  // round each edge, not the size, so the rect reaches the cell edge on fractional coords
+  const rw = Math.min(ctx.canvas.width, Math.round(x + w)) - rx
+  const rh = Math.min(ctx.canvas.height, Math.round(y + h)) - ry
   if (rw <= 0 || rh <= 0) return
   const img = ctx.getImageData(rx, ry, rw, rh)
   filterPixels(img.data, id as ColorFilterId)
