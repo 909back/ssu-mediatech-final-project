@@ -1,26 +1,41 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { animate, stagger } from 'motion'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { Camera, Loader2, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { startCamera } from '@/lib/camera'
 import { loadMl5 } from '@/lib/ml5'
 import { preloadStage } from '@/lib/preload'
 import { prefersReducedMotion } from '@/lib/motion'
-import { useApp } from '@/store/useApp'
+import { selectHasSession, useApp } from '@/store/useApp'
 import StartError, { type StartErrorKind } from './StartError'
 import { asset, cn } from '@/lib/utils'
 import { BANNERS, INTERVAL_MS, nextIndex } from './homeContent'
 
 const CAMERA_ERRORS: Record<string, StartErrorKind> = { denied: 'denied', notfound: 'notfound', error: 'camera' }
 
+const REDUCE_QUERY = '(prefers-reduced-motion: reduce)'
+function subscribeReducedMotion(onChange: () => void) {
+  const mq = window.matchMedia?.(REDUCE_QUERY)
+  mq?.addEventListener('change', onChange)
+  return () => mq?.removeEventListener('change', onChange)
+}
+
+/**
+ * The live reduced-motion setting. motion's useReducedMotion reads it once on mount, so a
+ * change made while the home screen is open would not stop the strip; this follows the
+ * media query's change event instead.
+ */
+function useLiveReducedMotion() {
+  return useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion)
+}
+
 /**
  * Which example strip shows. Advances every INTERVAL_MS; holds while the pointer is on the
  * strip or the tab is hidden, and never moves under reduced motion.
  */
-function useStripCycle(count: number) {
+function useStripCycle(count: number, reduced: boolean) {
   const [index, setIndex] = useState(0)
-  const [reduced] = useState(prefersReducedMotion)
   const [hover, setHover] = useState(false)
   const [hidden, setHidden] = useState(() => document.hidden)
 
@@ -54,9 +69,9 @@ export default function StartScreen() {
   const startRef = useRef<HTMLButtonElement>(null)
   const heroRef = useRef<HTMLImageElement>(null)
   const stripRef = useRef<HTMLDivElement>(null)
-  const strip = useStripCycle(BANNERS.length)
+  const reduceMotion = useLiveReducedMotion()
+  const strip = useStripCycle(BANNERS.length, reduceMotion)
   const current = BANNERS[strip.index]
-  const reduceMotion = useReducedMotion()
 
   // Fetch the other strips now so the first change does not wait on the network.
   useEffect(() => {
@@ -131,6 +146,8 @@ export default function StartScreen() {
     setLoading(false)
     setRetrying(false)
     if (!stream) return // cameraStatus in the store drives the error view
+    // A new run starts clean, even if the last one came back here without 처음부터 (frame back, browser back).
+    if (selectHasSession(useApp.getState())) useApp.getState().reset()
     goTo('frame')
   }, [busy, errorKind, goTo])
 

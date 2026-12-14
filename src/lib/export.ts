@@ -51,10 +51,10 @@ export class ExportError extends Error {
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
 
-/** 도토리네컷-YYYYMMDD-HHmm.<ext> */
+/** 도토리네컷-YYYYMMDD-HHmmss.<ext> */
 export function exportFilename(ext: string, date = new Date()): string {
   const d = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`
-  const t = `${pad2(date.getHours())}${pad2(date.getMinutes())}`
+  const t = `${pad2(date.getHours())}${pad2(date.getMinutes())}${pad2(date.getSeconds())}`
   return `도토리네컷-${d}-${t}.${ext}`
 }
 

@@ -19,6 +19,11 @@
  *                         stickers as DOM overlays; exports always keep the default.
  *     opts.date           Date used for the date stamp, default now.
  *
+ *   composeOverPhotoLayer(layout, decor, opts?): Promise<HTMLCanvasElement | null>
+ *     Transparent canvas with only the layers drawn over the photos that reach into
+ *     the cells (ornament layer; simple frame header, copy and pose). The shoot strip
+ *     lays it over its DOM photos. opts: scale, eightShotMode, date. null = none.
+ *
  *   composeFrame(frameImages, layout, decor, opts?): Promise<HTMLCanvasElement>
  *     One frame of a clip. frameImages[i] is the drawable (or URL) for shot i,
  *     indexed like store.shots (NOT per cell: in 2x4 without eightShotMode each
@@ -47,6 +52,7 @@ import type { Decor, Shot, Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
 import { frameArtFiles } from '@/lib/framePresets'
 import { penLayerCanvas } from '@/lib/pen'
+import { clearImageCache, loadImage } from '@/lib/imageCache'
 
 /* ------------------------------------------------------------------ types -- */
 
@@ -83,13 +89,23 @@ export { FRAME_COLORS } from '@/lib/framePresets'
  */
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
+/**
+ * The 크리스마스 art has a felt village (or a house and snowman on 1x4) on the left and the
+ * squirrel on the right that reach further in than the other themes' corners. Measured on all
+ * three colors (bg and ornaments composited, the 60 px footer band the phrase sits in): the
+ * left art ends at x 445 (2x3), x 442 (2x4) and x 208 (1x4), the squirrel starts at x 875 or
+ * later (2x3, 2x4) and x 427 or later (1x4). The inset plus the 0.4 * pad margin in
+ * footerTextWidth lands on the left edge, so the phrase (centered) stays between them.
+ */
+const CHRISTMAS_ART_INSET: Record<Layout['id'], number> = { '1x4': 192, '2x3': 426, '2x4': 426 }
 
 function frameArtSrc(L: Layout, theme: string, frameColor: string): { src: string; overlay?: string; inset: number } | null {
   const size = `${L.width}x${L.height}`
   if (!(size in FRAME_ART_INSET)) return null
   const files = frameArtFiles(L, theme, frameColor)
   if (!files) return null
-  return { src: asset(files.src), overlay: files.overlay && asset(files.overlay), inset: FRAME_ART_INSET[size] }
+  const inset = theme === 'christmas' ? CHRISTMAS_ART_INSET[L.id] : FRAME_ART_INSET[size]
+  return { src: asset(files.src), overlay: files.overlay && asset(files.overlay), inset }
 }
 
 const CHARACTER = asset('/brand/character.webp')
@@ -105,25 +121,7 @@ const phraseFont = (theme: Decor['theme']): PhraseFont => (theme === 'christmas'
 
 /* -------------------------------------------------------------- images -- */
 
-const imageCache = new Map<string, Promise<HTMLImageElement>>()
-
-/** Load (and cache) an image from a dataURL or URL. */
-export function loadImage(src: string): Promise<HTMLImageElement> {
-  let p = imageCache.get(src)
-  if (!p) {
-    p = new Promise((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => {
-        imageCache.delete(src)
-        reject(new Error(`image failed to load: ${src.slice(0, 64)}`))
-      }
-      img.src = src
-    })
-    imageCache.set(src, p)
-  }
-  return p
-}
+export { clearImageCache, loadImage }
 
 async function toDrawable(source: ImageSource | null | undefined): Promise<Drawable | null> {
   if (!source) return null
@@ -641,6 +639,72 @@ async function drawStickers(ctx: CanvasRenderingContext2D, stickers: Sticker[]) 
 
 /* ----------------------------------------------------------------- main -- */
 
+/**
+ * Simple frame ink colors. With a background photo, ink follows the photo's
+ * brightness under the header and footer bands; `ctx` must hold the background
+ * and no photos yet.
+ */
+function simpleStyleOver(ctx: CanvasRenderingContext2D, layout: Layout, decor: Decor, eightShotMode: boolean, scale: number) {
+  let lum: number | undefined
+  if (decor.bgImage) {
+    const g = simpleGeometry(layout, eightShotMode)
+    const top = luminanceAt(ctx, 0, 0, layout.width * scale, g.cells[0].y * scale)
+    const bottom = luminanceAt(ctx, 0, g.cellsBottom * scale, layout.width * scale, (layout.height - g.cellsBottom) * scale)
+    lum = (top + bottom) / 2
+  }
+  return simpleStyle(decor.frameColor, lum)
+}
+
+/**
+ * The layers drawn right after the photos that may cross into the cells: the
+ * theme's ornament layer, and on the simple frame its header, vertical word,
+ * copy and pose. `ctx` is in layout units. The non-simple footer is left to
+ * drawFooter, which samples what is under it and stays outside the cells.
+ */
+async function drawOverPhotos(
+  ctx: CanvasRenderingContext2D,
+  layout: Layout,
+  decor: Decor,
+  bg: BgEntry,
+  style: SimpleStyle | null,
+  date: Date,
+  eightShotMode: boolean,
+) {
+  if (bg.overlay) ctx.drawImage(bg.overlay, 0, 0, layout.width, layout.height)
+  if (style) {
+    await ensureSimpleFonts()
+    await drawSimpleOverlay(ctx, layout, decor, style, date, eightShotMode, SIMPLE_DEPS)
+  }
+}
+
+/**
+ * Only the layers composeLayout draws over the photos and that can reach into
+ * the cells (see drawOverPhotos), on a transparent canvas of the same size.
+ * The shoot strip shows photos as DOM images over an empty composeLayout frame
+ * and puts this canvas on top, clipped to the filled cells, so ornaments and
+ * the simple frame's pose cover the photos as in the saved image.
+ * Stickers, pen and the non-simple footer are never in it. Returns null when
+ * the frame has nothing over its photos.
+ */
+export async function composeOverPhotoLayer(
+  layout: Layout,
+  decor: Decor,
+  opts: Pick<ComposeOptions, 'scale' | 'eightShotMode' | 'date'> = {},
+): Promise<HTMLCanvasElement | null> {
+  const { scale = 1, eightShotMode = false, date = new Date() } = opts
+  await document.fonts?.ready
+  const bg = await background(layout, decor, scale)
+  const simple = decor.theme === 'basic'
+  if (!simple && !bg.overlay) return null
+  const style = simple ? simpleStyleOver(bg.canvas.getContext('2d')!, layout, decor, eightShotMode, scale) : null
+  const canvas = newCanvas(layout.width * scale, layout.height * scale)
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(scale, scale)
+  ctx.imageSmoothingQuality = 'high'
+  await drawOverPhotos(ctx, layout, decor, bg, style, date, eightShotMode)
+  return canvas
+}
+
 export async function composeLayout(
   shots: ReadonlyArray<ComposeShot | null | undefined>,
   layout: Layout,
@@ -658,18 +722,7 @@ export async function composeLayout(
   ctx.imageSmoothingQuality = 'high'
 
   const simple = decor.theme === 'basic'
-  let style: SimpleStyle | null = null
-  if (simple) {
-    // With a background photo, ink follows the photo's brightness under the header and footer bands.
-    let lum: number | undefined
-    if (decor.bgImage) {
-      const g = simpleGeometry(layout, eightShotMode)
-      const top = luminanceAt(ctx, 0, 0, layout.width * scale, g.cells[0].y * scale)
-      const bottom = luminanceAt(ctx, 0, g.cellsBottom * scale, layout.width * scale, (layout.height - g.cellsBottom) * scale)
-      lum = (top + bottom) / 2
-    }
-    style = simpleStyle(decor.frameColor, lum)
-  }
+  const style = simple ? simpleStyleOver(ctx, layout, decor, eightShotMode, scale) : null
   const rects = frameCellRects(layout, eightShotMode, decor.theme)
   const drawables = await Promise.all(
     rects.map((rect) => {
@@ -706,14 +759,8 @@ export async function composeLayout(
     }
   })
 
-  if (bg.overlay) ctx.drawImage(bg.overlay, 0, 0, layout.width, layout.height)
-
-  if (simple && style) {
-    await ensureSimpleFonts()
-    await drawSimpleOverlay(ctx, layout, decor, style, date, eightShotMode, SIMPLE_DEPS)
-  } else {
-    await drawFooter(ctx, layout, decor, scale, bg.sideInset, date)
-  }
+  await drawOverPhotos(ctx, layout, decor, bg, style, date, eightShotMode)
+  if (!style) await drawFooter(ctx, layout, decor, scale, bg.sideInset, date)
   if (stickers && decor.stickers?.length) await drawStickers(ctx, decor.stickers)
   const pen = penLayerCanvas(decor.pen, layout.width, layout.height, scale)
   if (pen) {

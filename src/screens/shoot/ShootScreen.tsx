@@ -4,7 +4,7 @@
  * Left: live mirrored preview (p5) with face filters and gesture control.
  * Right: the chosen frame, filling cell by cell, plus the main button.
  *
- * Triggers: "촬영 시작" button, Space, or a V sign held 1 s.
+ * Triggers: "촬영 시작" button, Space, or an open palm held 1 s.
  * One trigger shoots every empty cell in a row: 3-2-1, flash, capture, repeat.
  * When all cells are filled the screen is in review: click a cell to retake it.
  */
@@ -19,7 +19,7 @@ import {
   Camera,
   Cloud,
   Dog,
-  Glasses,
+  Gem,
   Heart,
   LoaderCircle,
   RectangleGoggles,
@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCamera } from '@/hooks/useCamera'
-import type { FaceFilterId } from '@/lib/face'
+import { preloadFaceFilters, type FaceFilterId, type Keypoint } from '@/lib/face'
 import { createHoldTracker, createSteadyTracker, isNearHand, isOpenPalm, type HandPrediction } from '@/lib/gesture'
 import { cellAspect, cellRects } from '@/lib/layouts'
 import { asset } from '@/lib/utils'
@@ -69,7 +69,7 @@ const PAUSE_AFTER_SHOT_MS = 1500
 const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'none', label: '없음', Icon: Ban },
   { id: 'dog', label: '강아지', Icon: Dog },
-  { id: 'glasses', label: '안경', Icon: Glasses },
+  { id: 'glasses', label: '비즈', Icon: Gem },
   { id: 'sunglasses', label: '선글라스', Icon: RectangleGoggles },
   { id: 'blush', label: '볼터치', Icon: Heart },
   { id: 'sheep', label: '양', Icon: Cloud },
@@ -159,6 +159,10 @@ export default function ShootScreen() {
   const [handView, setHandView] = useState<HandView | null>(null)
   const [cooling, setCooling] = useState(false)
   const session = useRef<{ cancelled: boolean } | null>(null)
+  /** Set while the back dialog is open; a running session waits on it. */
+  const paused = useRef<Promise<void> | null>(null)
+  /** Counts every opening of the back dialog, so a wait can tell it opened and closed meanwhile. */
+  const pauseCount = useRef(0)
   const cooldownUntil = useRef(0)
   /** False after a gesture fires or a session ends, until the palm is lowered once. */
   const gestureArmed = useRef(true)
@@ -224,6 +228,21 @@ export default function ShootScreen() {
     cooldownTimer.current = setTimeout(() => setCooling(false), GESTURE_COOLDOWN_MS)
   }, [])
   useEffect(() => () => clearTimeout(cooldownTimer.current), [])
+  // Load the filter pictures now, so a filter shows from its first frame.
+  useEffect(() => preloadFaceFilters(), [])
+
+  // The back dialog pauses a running session. Closing it (계속 찍기, Esc) or leaving the
+  // screen resumes the wait, and the session then checks whether it was cancelled.
+  useEffect(() => {
+    if (!confirmBack) return
+    pauseCount.current += 1
+    let resume!: () => void
+    paused.current = new Promise<void>((r) => (resume = r))
+    return () => {
+      paused.current = null
+      resume()
+    }
+  }, [confirmBack])
 
   // --- shooting ---
   const flash = useCallback(() => {
@@ -241,6 +260,21 @@ export default function ShootScreen() {
     setShooting(true)
     setSelectedCell(null)
     resetHold()
+    /** After each wait: sit out an open back dialog, then say whether to go on. */
+    const keepGoing = async () => {
+      if (paused.current) {
+        setCount(null)
+        await paused.current
+      }
+      if (token.cancelled) return false
+      if (useApp.getState().cameraStatus !== 'ready') {
+        toast.error('카메라 연결이 끊겨 촬영을 멈췄어요', {
+          description: '카메라를 다시 켠 뒤 이어서 찍어 주세요.',
+        })
+        return false
+      }
+      return true
+    }
     try {
       for (;;) {
         const state = useApp.getState()
@@ -251,8 +285,12 @@ export default function ShootScreen() {
         for (let n = state.countdownSec; n >= 1; n--) {
           setCount(n)
           setAnnounce(String(n))
+          const pausesBefore = pauseCount.current
           await wait(1000)
-          if (token.cancelled) return
+          if (!(await keepGoing())) return
+          // The dialog opened during this second (even if it closed again): start this
+          // shot's countdown over.
+          if (pauseCount.current !== pausesBefore) n = state.countdownSec + 1
         }
         setCount(null)
         const instance = p5Ref.current
@@ -268,7 +306,7 @@ export default function ShootScreen() {
         setPose(pickPose)
         setBetween(true)
         await wait(PAUSE_AFTER_SHOT_MS)
-        if (token.cancelled) return
+        if (!(await keepGoing())) return
       }
     } catch (err) {
       console.error('[shoot] capture failed', err)
@@ -280,7 +318,8 @@ export default function ShootScreen() {
       setShotNo(null)
       setBetween(false)
       resetHold()
-      startCooldown()
+      // Cancelled means the screen was left: no cooldown for a view that is gone.
+      if (!token.cancelled) startCooldown()
     }
   }, [cell.w, cell.h, clip, flash, resetHold, startCooldown])
 
@@ -359,8 +398,10 @@ export default function ShootScreen() {
     [hold, steady, resetHold, startCooldown, runSession, videoEl],
   )
 
-  const onFace = useCallback((face: { keypoints: FaceSample['keypoints'] } | null) => {
-    faceRef.current = face ? { keypoints: face.keypoints, at: performance.now() } : null
+  const onFace = useCallback((faces: { keypoints: Keypoint[] }[]) => {
+    faceRef.current = faces.length
+      ? { faces: faces.map((f) => f.keypoints), at: performance.now() }
+      : null
   }, [])
 
   const onModelError = useCallback(
@@ -382,7 +423,7 @@ export default function ShootScreen() {
     [setFaceFilter],
   )
 
-  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken
+  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken && !confirmBack
   const { faceStatus, handStatus } = useDetection({
     videoRef: videoEl,
     fpsRef,
@@ -405,6 +446,7 @@ export default function ShootScreen() {
   const leave = () => {
     if (session.current) session.current.cancelled = true
     useApp.getState().clearShots()
+    useApp.getState().clearDecorations()
     goTo('frame')
   }
   const onBack = () => (anyTaken || shooting ? setConfirmBack(true) : leave())

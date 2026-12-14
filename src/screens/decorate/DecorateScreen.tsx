@@ -12,6 +12,7 @@ import FilterPanel from './FilterPanel'
 import FramePanel from './FramePanel'
 import type { PenTool } from './PenLayer'
 import PenPanel from './PenPanel'
+import { EMPTY_HISTORY, commitPen, redoPen as redoStep, undoPen as undoStep } from './penHistory'
 import { PenQuickBar, TextQuickBar } from './QuickBars'
 import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
@@ -46,8 +47,8 @@ export default function DecorateScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState('frame')
   const [penTool, setPenTool] = useState<PenTool>({ mode: 'pen', color: '#1d1d1f', size: PEN_SIZE.default })
-  // "모두 지우기" can be undone once: the cleared strokes wait here.
-  const [cleared, setCleared] = useState<PenStroke[] | null>(null)
+  // Undo and redo steps for the pen (new stroke, 모두 지우기).
+  const [penHistory, setPenHistory] = useState(EMPTY_HISTORY)
   const penActive = tab === 'pen'
   // Preview zoom: 1 = fit. Ctrl/⌘ + wheel or pinch steps through ZOOMS too.
   const [zoomIdx, setZoomIdx] = useState(0)
@@ -60,23 +61,31 @@ export default function DecorateScreen() {
 
   const onPenStroke = useCallback(
     (stroke: PenStroke) => {
-      setCleared(null)
-      updateDecor({ pen: [...(useApp.getState().decor.pen ?? []), stroke] })
+      const before = useApp.getState().decor.pen ?? []
+      setPenHistory((h) => commitPen(h, before))
+      updateDecor({ pen: [...before, stroke] })
     },
     [updateDecor],
   )
-  const undoPen = () => {
-    if (strokes.length) updateDecor({ pen: strokes.slice(0, -1) })
-    else if (cleared) {
-      updateDecor({ pen: cleared })
-      setCleared(null)
-    }
-  }
+  const undoPen = useCallback(() => {
+    const step = undoStep(penHistory, useApp.getState().decor.pen ?? [])
+    if (!step) return
+    setPenHistory(step.history)
+    updateDecor({ pen: step.pen })
+  }, [penHistory, updateDecor])
+  const redoPen = useCallback(() => {
+    const step = redoStep(penHistory, useApp.getState().decor.pen ?? [])
+    if (!step) return
+    setPenHistory(step.history)
+    updateDecor({ pen: step.pen })
+  }, [penHistory, updateDecor])
   const clearPen = () => {
     if (!strokes.length) return
-    setCleared(strokes)
+    setPenHistory((h) => commitPen(h, strokes))
     updateDecor({ pen: [] })
   }
+  const canUndo = strokes.length > 0 || penHistory.past.length > 0
+  const canRedo = penHistory.future.length > 0
 
   // Dev fallback: opened without photos, show the brand samples (store untouched).
   const shots = useMemo<(ComposeShot | null)[]>(
@@ -124,6 +133,12 @@ export default function DecorateScreen() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return
+      if (penActive && (e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+        e.preventDefault()
+        if (e.key.toLowerCase() === 'y' || e.shiftKey) redoPen()
+        else undoPen()
+        return
+      }
       if (e.key === 'Escape') {
         setSelectedId(null)
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -164,7 +179,7 @@ export default function DecorateScreen() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, deleteSelected, updateSticker, rotateSelected, scaleSelected, layout])
+  }, [selectedId, deleteSelected, updateSticker, rotateSelected, scaleSelected, layout, penActive, undoPen, redoPen])
 
   const onAddSticker = (src: string, natural: { width: number; height: number }) => {
     const sticker = makeSticker(src, natural, layout, decor.stickers, decor.theme)
@@ -179,15 +194,47 @@ export default function DecorateScreen() {
   const order = [...decor.stickers].sort((a, b) => a.z - b.z)
   const rank = selected ? order.findIndex((s) => s.id === selected.id) : -1
 
+  // Selected sticker tools: under the photo on desktop, at the top of the tool sheet on phones.
+  const stickerBar = selected ? (
+    <div className="flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card) max-lg:relative max-lg:max-w-full max-lg:overflow-x-auto lg:gap-1">
+      <Button variant="ghost" size="icon-sm" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기 ( [ )" onClick={() => rotateSelected(-15)}>
+        <RotateCcw />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기 ( ] )" onClick={() => rotateSelected(15)}>
+        <RotateCw />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="작게" title="작게 ( - )" onClick={() => scaleSelected(1 / 1.1)}>
+        <Minus />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="크게" title="크게 ( + )" onClick={() => scaleSelected(1.1)}>
+        <Plus />
+      </Button>
+      <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-rule-2" />
+      <Button variant="ghost" size="sm" disabled={rank >= order.length - 1} onClick={() => reorder(1)}>
+        <ArrowUpToLine />
+        <span className="max-lg:sr-only">앞으로</span>
+      </Button>
+      <Button variant="ghost" size="sm" disabled={rank <= 0} onClick={() => reorder(-1)}>
+        <ArrowDownToLine />
+        <span className="max-lg:sr-only">뒤로 보내기</span>
+      </Button>
+      <Button variant="ghost" size="sm" onClick={deleteSelected}>
+        <Trash2 />
+        <span className="max-lg:sr-only">삭제</span>
+      </Button>
+    </div>
+  ) : null
+
   return (
     // Phones: one screen, no page scroll. The strip takes what is left above a fixed tool sheet
     // (tool options, then the tab bar), like the VSCO and Instagram editors.
     <section className="flex h-[calc(100dvh-var(--header-h))] flex-col gap-3 px-4 pb-3 lg:h-full lg:gap-6 lg:px-8 lg:pb-8">
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-8">
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto">
-        {/* Zoom, top right of the preview card */}
+        {/* Zoom, top right of the preview card. Phones stack it down the right edge, so the strip
+            can use the full height of the card instead of starting below it. */}
         <div
-          className="absolute top-2 right-2 z-30 flex items-center gap-0.5 lg:top-3 lg:right-3 rounded-full bg-card p-1 shadow-(--shadow-card)"
+          className="absolute top-2 right-2 z-30 flex flex-col items-center gap-0.5 lg:flex-row lg:top-3 lg:right-3 rounded-full bg-card p-1 shadow-(--shadow-card)"
           role="group"
           aria-label="사진 크게 보기"
         >
@@ -198,7 +245,7 @@ export default function DecorateScreen() {
             type="button"
             onClick={() => setZoomIdx(0)}
             title="화면에 맞추기"
-            className="h-11 min-w-14 rounded-full px-2 lg:h-8 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
+            className="h-11 min-w-11 rounded-full px-1 lg:h-8 lg:min-w-14 lg:px-2 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
           >
             {zoom === 1 ? '맞춤' : `${Math.round(zoom * 100)}%`}
           </button>
@@ -206,7 +253,7 @@ export default function DecorateScreen() {
             <ZoomIn />
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 px-4 pt-16 pb-16 lg:px-8 lg:pt-14 lg:pb-2">
+        <div className="flex min-h-0 flex-1 px-16 py-2 lg:px-8 lg:pt-14 lg:pb-2">
           <DecoratePreview
             shots={shots}
             layout={layout}
@@ -222,50 +269,21 @@ export default function DecorateScreen() {
             onZoomStep={zoomStep}
           />
         </div>
-        {/* Phones: floats in the band kept free under the photo, so the strip never resizes mid-drag. */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-2 z-30 flex shrink-0 items-center justify-center gap-4 px-2 lg:pointer-events-auto lg:static lg:h-16 lg:px-6">
+        {/* Desktop only. Phones show these controls in the tool sheet, so the strip never resizes mid-drag. */}
+        <div className="z-30 hidden h-16 shrink-0 items-center justify-center gap-4 px-6 lg:flex">
           {selected ? (
-            <div className="pointer-events-auto flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card) lg:gap-1">
-              <Button variant="ghost" size="icon-sm" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기 ( [ )" onClick={() => rotateSelected(-15)}>
-                <RotateCcw />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기 ( ] )" onClick={() => rotateSelected(15)}>
-                <RotateCw />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="작게" title="작게 ( - )" onClick={() => scaleSelected(1 / 1.1)}>
-                <Minus />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="크게" title="크게 ( + )" onClick={() => scaleSelected(1.1)}>
-                <Plus />
-              </Button>
-              <span aria-hidden className="mx-1 h-5 w-px bg-rule-2" />
-              <Button variant="ghost" size="sm" disabled={rank >= order.length - 1} onClick={() => reorder(1)}>
-                <ArrowUpToLine />
-                <span className="max-lg:sr-only">앞으로</span>
-              </Button>
-              <Button variant="ghost" size="sm" disabled={rank <= 0} onClick={() => reorder(-1)}>
-                <ArrowDownToLine />
-                <span className="max-lg:sr-only">뒤로 보내기</span>
-              </Button>
-              <Button variant="ghost" size="sm" onClick={deleteSelected}>
-                <Trash2 />
-                <span className="max-lg:sr-only">삭제</span>
-              </Button>
-            </div>
+            stickerBar
           ) : penActive ? (
-            // Phones show the same controls in the tool sheet right below, so the copy is left out.
-            <div className="contents max-lg:hidden">
-              <PenQuickBar
-                tool={penTool}
-                onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
-                canUndo={strokes.length > 0 || cleared !== null}
-                onUndo={undoPen}
-              />
-            </div>
+            <PenQuickBar
+              tool={penTool}
+              onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
+              canUndo={canUndo}
+              canRedo={canRedo}
+              onUndo={undoPen}
+              onRedo={redoPen}
+            />
           ) : tab === 'text' ? (
-            <div className="contents max-lg:hidden">
-              <TextQuickBar dateOn={decor.dateOn} text={decor.text} />
-            </div>
+            <TextQuickBar dateOn={decor.dateOn} text={decor.text} />
           ) : null}
         </div>
       </div>
@@ -289,6 +307,7 @@ export default function DecorateScreen() {
               <TabsTrigger value="pen">펜</TabsTrigger>
             </TabsList>
           </div>
+          {stickerBar && <div className="flex justify-center pb-2 lg:hidden">{stickerBar}</div>}
           <div ref={panelScrollRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1 pb-3 lg:pb-5">
             <TabsContent value="frame">
               <FramePanel shots={shots} layout={layout} eightShotMode={eightShotMode} decor={decor} />
@@ -307,9 +326,11 @@ export default function DecorateScreen() {
               <PenPanel
                 tool={penTool}
                 onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
-                canUndo={strokes.length > 0 || cleared !== null}
+                canUndo={canUndo}
+                canRedo={canRedo}
                 canClear={strokes.length > 0}
                 onUndo={undoPen}
+                onRedo={redoPen}
                 onClear={clearPen}
               />
             </TabsContent>

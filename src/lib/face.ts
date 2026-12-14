@@ -5,14 +5,17 @@
  *   1. loadFaceMesh()  loads the ml5 faceMesh model once (lazy, cached).
  *   2. faceAnchors()   turns 468 raw landmarks into a few easy points
  *                      (eyes, nose, forehead, chin, cheeks) in canvas pixels.
- *   3. drawFaceFilter() draws ears, glasses, blush or an animal hood with
- *                      p5 shapes at those points. Because it draws on the preview canvas,
- *                      the filter is baked into the captured photo and clip.
+ *   3. drawFaceFilter() places a painted picture (public/filters) at those points:
+ *                      ears, gems, sunglasses, blush or an animal hood. Because it draws on
+ *                      the preview canvas, the filter is baked into the captured photo and clip.
  *
  * lerpAnchors() smooths the points between detections so filters do not jitter.
+ * Up to MAX_FACES people are tracked: smoothFaces() matches each new face to
+ * the nearest face of the previous frame, so smoothing never jumps between people.
  */
 import type p5 from 'p5'
 import { loadMl5 } from '@/lib/ml5'
+import { asset } from '@/lib/utils'
 import type { FaceFilter } from '@/store/useApp'
 
 /** Same ids as the store's FaceFilter. */
@@ -75,6 +78,13 @@ const IDX = {
 
 /* ------------------------------------------------------------- loading -- */
 
+/**
+ * Most faces detected per frame. A booth shot is usually 2 to 4 people.
+ * faceMesh runs its landmark model once per face, so detection cost grows
+ * roughly linearly with the number of faces actually in view.
+ */
+export const MAX_FACES = 4
+
 let faceMeshPromise: Promise<Ml5Detector<FacePrediction>> | null = null
 
 /**
@@ -90,7 +100,7 @@ export function loadFaceMesh(): Promise<Ml5Detector<FacePrediction>> {
             const holder: { model?: Ml5Detector<FacePrediction> } = {}
             try {
               holder.model = ml5.faceMesh(
-                { maxFaces: 1, refineLandmarks: false, flipped: false },
+                { maxFaces: MAX_FACES, refineLandmarks: false, flipped: false },
                 () => resolve(holder.model!),
               )
             } catch (err) {
@@ -172,70 +182,115 @@ export function lerpAnchors(
   }
 }
 
+/** Middle of the face, used to match faces between frames. */
+export const faceCenter = (a: FaceAnchors): Point => mid(a.forehead, a.chin)
+
+/**
+ * Pair each new face with a face from the previous frame, nearest centers
+ * first. Returns, for each index of `next`, the index in `prev` or null when
+ * it is a new face. A pair farther apart than the new face's width is not a
+ * match (someone left and someone else came in).
+ */
+export function matchFaces(prev: FaceAnchors[], next: FaceAnchors[]): (number | null)[] {
+  const pairs: { i: number; j: number; d: number }[] = []
+  next.forEach((n, j) => {
+    const c = faceCenter(n)
+    prev.forEach((o, i) => {
+      const d = dist(faceCenter(o), c)
+      if (d <= n.size) pairs.push({ i, j, d })
+    })
+  })
+  pairs.sort((a, b) => a.d - b.d)
+  const out: (number | null)[] = next.map(() => null)
+  const used = new Set<number>()
+  for (const { i, j } of pairs) {
+    if (out[j] !== null || used.has(i)) continue
+    out[j] = i
+    used.add(i)
+  }
+  return out
+}
+
+/**
+ * Smooth every face toward its new position. Faces that left are dropped,
+ * new faces start where they were detected. Order follows `next`.
+ */
+export function smoothFaces(prev: FaceAnchors[], next: FaceAnchors[], t = 0.35): FaceAnchors[] {
+  const match = matchFaces(prev, next)
+  return next.map((n, j) => {
+    const i = match[j]
+    return lerpAnchors(i === null ? null : prev[i], n, t)
+  })
+}
+
 /* ------------------------------------------------------------- drawing -- */
 
 /**
- * Filter colors. They are part of the photo, not of the app theme. Plain hex on
- * purpose: the CSS tokens turn into oklch() on P3 screens, which p5 1.x cannot
- * parse (it silently draws white).
+ * Every filter is a painted picture in public/filters, made with GPT Image 2.6 on Higgsfield.
+ * Each one is a flat front view that is placed, scaled and turned with the face.
  */
-const SHINE = '#ffffff'
-const DOG = { fur: '#c98450', inner: '#fbd3ae', nose: '#5b3626' }
-const GLASSES = { frame: '#7b4a33' }
-const BLUSH = { rose: [244, 114, 134], line: '#dc5570' }
-const SHADES = { frame: '#17181c', lens: '#1f2937' }
-const SHEEP = { wool: '#fff7e8', edge: '#e7d0b0', beige: '#edcfa9', ear: '#f8bd9a' }
-const SQUIRREL = { fur: '#f0924a', cream: '#fff0db', brown: '#8f4f33' }
+const ART = {
+  dogEar: '/filters/dog-ear.webp',
+  dogNose: '/filters/dog-nose.webp',
+  gems: '/filters/gems.webp',
+  sunglasses: '/filters/sunglasses.webp',
+  blush: '/filters/blush.webp',
+  sheepHood: '/filters/sheep-hood.webp',
+  squirrelHood: '/filters/squirrel-hood.webp',
+} as const
+
+const ready = new Map<string, HTMLImageElement>()
+const loading = new Set<string>()
+const failedAt = new Map<string, number>()
+const RETRY_MS = 5000
+
+/** Load and decode a picture once. A failed one is tried again after RETRY_MS. */
+function load(path: string) {
+  if (ready.has(path) || loading.has(path)) return
+  if (performance.now() - (failedAt.get(path) ?? -Infinity) < RETRY_MS) return
+  loading.add(path)
+  const img = new Image()
+  img.src = asset(path)
+  img
+    .decode()
+    .then(() => ready.set(path, img))
+    .catch(() => failedAt.set(path, performance.now()))
+    .finally(() => loading.delete(path))
+}
+
+/** Start loading every filter picture, so the first frame of a filter is never empty. */
+export function preloadFaceFilters() {
+  for (const path of Object.values(ART)) load(path)
+}
+
+/** The decoded picture, or null while it loads (the filter skips that frame). */
+function picture(path: string): HTMLImageElement | null {
+  const img = ready.get(path)
+  if (!img) load(path)
+  return img ?? null
+}
 
 /** Draw one filter at the given anchors. Does nothing for 'none'. */
 export function drawFaceFilter(p: p5, filter: FaceFilterId, a: FaceAnchors) {
   if (filter === 'none') return
   p.push()
   if (filter === 'dog') drawDog(p, a)
-  else if (filter === 'glasses') drawGlasses(p, a)
+  // The store id 'glasses' is kept for other screens; the filter is now 비즈 (rhinestone gems).
+  else if (filter === 'glasses') drawGems(p, a)
   else if (filter === 'sunglasses') drawSunglasses(p, a)
   else if (filter === 'blush') drawBlush(p, a)
-  else if (filter === 'sheep') drawSheep(p, a)
-  else if (filter === 'squirrel') drawSquirrel(p, a)
+  else if (filter === 'sheep') drawHood(p, a, ART.sheepHood, SHEEP_HOLE)
+  else if (filter === 'squirrel') drawHood(p, a, ART.squirrelHood, SQUIRREL_HOLE)
   p.pop()
 }
 
 /*
- * Flat shapes without outlines, like the app's mascot (public/brand/character.png).
- * Shapes are designed once in "face units" and scaled to the real face:
- * origin = middle of the face, the face spans x -0.5..0.5 and y -0.62..0.62.
+ * "Face units": origin = middle of the face, the face spans x -0.5..0.5 and y -0.62..0.62.
+ * In these units y is about 0.89 of x, which the sizes below already allow for.
  */
 const FACE_HALF_HEIGHT = 0.62
 
-/**
- * Closed, left-right symmetric outline. Give only the right half, from top
- * center to bottom center: a start point, then [control, control, end] triples.
- */
-function symmetric(half: [number, number][]): string {
-  const left = half.slice(0, -1).reverse().map(([x, y]) => [-x, y])
-  const [start, ...rest] = [...half, ...left]
-  return `M${start}C${rest.join(' ')}Z`
-}
-
-/** Path2D objects are built on first use and reused every frame. */
-const pathCache = new Map<string, Path2D>()
-
-function cachedPath(d: string): Path2D {
-  let path = pathCache.get(d)
-  if (!path) {
-    path = new Path2D(d)
-    pathCache.set(d, path)
-  }
-  return path
-}
-
 const context = (p: p5) => p.drawingContext as CanvasRenderingContext2D
-
-/** Fill an SVG path given in face units. Overlapping subpaths cut holes. */
-function fillPath(p: p5, d: string, color: string) {
-  p.fill(color)
-  context(p).fill(cachedPath(d), 'evenodd')
-}
 
 /** Switch to face units, rotated and scaled with the head. Origin = face center by default. */
 function enterFaceUnits(p: p5, a: FaceAnchors, origin = mid(a.forehead, a.chin)) {
@@ -247,26 +302,14 @@ function enterFaceUnits(p: p5, a: FaceAnchors, origin = mid(a.forehead, a.chin))
   p.translate(origin.x, origin.y)
   p.rotate(a.angle)
   p.scale(w, h / (FACE_HALF_HEIGHT * 2))
-  p.noStroke()
 }
 
-/** Right ear: narrow at the top of the head, wider where it hangs beside the face. */
-const DOG_EAR =
-  'M0.26,-0.86C0.3,-1 0.48,-1.02 0.6,-0.92C0.8,-0.76 0.98,-0.46 0.97,-0.22C0.96,-0.04 0.86,0.06 0.75,0.04' +
-  'C0.6,0.01 0.54,-0.16 0.52,-0.32C0.5,-0.5 0.44,-0.62 0.32,-0.72C0.26,-0.76 0.24,-0.8 0.26,-0.86Z'
-const DOG_EAR_INNER =
-  'M0.58,-0.68C0.7,-0.62 0.86,-0.4 0.86,-0.22C0.86,-0.11 0.81,-0.06 0.75,-0.07' +
-  'C0.66,-0.09 0.63,-0.22 0.62,-0.36C0.61,-0.5 0.52,-0.64 0.58,-0.68Z'
-/** Rounded upside-down triangle around the tip of the nose. */
-const DOG_NOSE = symmetric([
-  [0, -0.05], [0.05, -0.05], [0.084, -0.046], [0.084, -0.014],
-  [0.084, 0.02], [0.035, 0.058], [0, 0.058],
-])
-
-/** Dog: caramel floppy ears beside the face and a small chocolate nose. */
+/** Dog: floppy ears beside the face and a nose on the nose tip. The ear picture is the right ear. */
 function drawDog(p: p5, a: FaceAnchors) {
+  const ear = picture(ART.dogEar)
+  const nose = picture(ART.dogNose)
+  if (!ear || !nose) return
   const center = mid(a.forehead, a.chin)
-  p.noStroke()
   p.push()
   p.translate(center.x, center.y)
   p.rotate(a.angle)
@@ -275,57 +318,43 @@ function drawDog(p: p5, a: FaceAnchors) {
   for (const side of [-1, 1]) {
     p.push()
     p.scale(side, 1)
-    fillPath(p, DOG_EAR, DOG.fur)
-    fillPath(p, DOG_EAR_INNER, DOG.inner)
+    // Attached at the top of the head, hanging beside the face.
+    context(p).drawImage(ear, 0.22, -1, 0.66, 0.99)
     p.pop()
   }
   p.pop()
 
   enterFaceUnits(p, a, a.nose)
-  fillPath(p, DOG_NOSE, DOG.nose)
-  p.fill(DOG.inner)
-  p.ellipse(-0.03, -0.023, 0.03, 0.017)
+  const noseW = 0.2
+  const noseH = (noseW * nose.naturalHeight) / nose.naturalWidth / 0.89
+  context(p).drawImage(nose, -noseW / 2, -noseH * 0.55, noseW, noseH)
 }
 
-/** Boston lens around one eye: flat-ish top, widest above the middle, round bottom. */
-const LENS = symmetric([
-  [0, -0.36], [0.24, -0.36], [0.41, -0.31], [0.41, -0.08],
-  [0.41, 0.2], [0.24, 0.42], [0, 0.42],
-])
-const BRIDGE = 'M-0.095,-0.13C-0.05,-0.2 0.05,-0.2 0.095,-0.13'
-
-/** Glasses: thin brown Boston frame with almost clear lenses. */
-function drawGlasses(p: p5, a: FaceAnchors) {
+/**
+ * 비즈: a rhinestone and pearl arc under each eye that sweeps up to the temple.
+ * The picture is the right eye's (outer side to the right); it is mirrored for the left eye.
+ * The arc's lowest point is 0.4 of the picture's width from its inner end and 0.675 of its height down.
+ */
+function drawGems(p: p5, a: FaceAnchors) {
+  const art = picture(ART.gems)
+  if (!art) return
   const eyeGap = Math.max(1, dist(a.leftEye, a.rightEye))
-  const center = mid(a.leftEye, a.rightEye)
-  p.translate(center.x, center.y)
-  p.rotate(a.angle)
-  // 1 unit = distance between the eyes, so the lenses always meet the eyes and
-  // never each other. Height follows the face, which does not shrink as fast.
-  p.scale(eyeGap, Math.max(eyeGap, a.size * 0.45))
-
-  const ctx = context(p)
-  const tint = p.color(SHINE)
-  tint.setAlpha(20)
-  p.fill(tint)
-  p.stroke(GLASSES.frame)
-  p.strokeWeight(Math.max(0.048, 1.5 / eyeGap))
-  for (const side of [-1, 1]) {
+  const widthInEyeGaps = 1.2
+  const h = (widthInEyeGaps * art.naturalHeight) / art.naturalWidth
+  for (const [eye, flip] of [[a.rightEye, 1], [a.leftEye, -1]] as const) {
     p.push()
-    p.translate(side * 0.5, 0)
-    ctx.fill(cachedPath(LENS))
-    ctx.stroke(cachedPath(LENS))
+    p.translate(eye.x, eye.y)
+    p.rotate(a.angle)
+    p.scale(eyeGap * flip, eyeGap)
+    context(p).drawImage(art, -0.4 * widthInEyeGaps, 0.22 - 0.675 * h, widthInEyeGaps, h)
     p.pop()
-    // Temple, from the hinge to the edge of the face.
-    p.line(side * 0.9, -0.17, side * Math.max(0.95, (a.size * 0.51) / eyeGap), -0.2)
   }
-  ctx.stroke(cachedPath(BRIDGE))
 }
 
-/** Blush: one soft rose patch on each cheek with two short, darker strokes. */
+/** Blush: a soft pink flush with glossy hearts on each cheek. The picture is the right cheek. */
 function drawBlush(p: p5, a: FaceAnchors) {
-  const ctx = context(p)
-  const rose = (alpha: number) => `rgba(${BLUSH.rose.join(',')},${alpha})`
+  const art = picture(ART.blush)
+  if (!art) return
   for (const cheek of [a.leftCheek, a.rightCheek]) {
     // A little toward the nose, so the soft edge stays on the face.
     const spot = lerpPoint(cheek, a.nose, 0.1)
@@ -336,160 +365,46 @@ function drawBlush(p: p5, a: FaceAnchors) {
     p.rotate(a.angle)
     p.scale(a.size)
     p.translate(0, 0.04)
-
-    // Even color with a feathered edge. save/restore keeps p5's own fill state intact.
-    ctx.save()
-    ctx.scale(0.14 * narrow, 0.09)
-    const soft = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    soft.addColorStop(0, rose(0.5))
-    soft.addColorStop(0.5, rose(0.42))
-    soft.addColorStop(1, rose(0))
-    ctx.fillStyle = soft
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
-
-    const line = p.color(BLUSH.line)
-    line.setAlpha(170)
-    p.stroke(line)
-    p.strokeWeight(0.013)
-    for (const x of [-0.022, 0.022]) p.line(x + 0.01, -0.02, x - 0.01, 0.02)
+    // Hearts point outward on both cheeks.
+    if (cheek === a.leftCheek) p.scale(-1, 1)
+    context(p).drawImage(art, -0.17 * narrow, -0.11, 0.34 * narrow, 0.22)
     p.pop()
   }
 }
 
-/** Sunglasses: wide dark lenses under a thick brow bar, unlike the light, clear glasses. */
+/**
+ * Sunglasses: narrow, upswept black lenses, front frame only.
+ * The lens centers are 0.41 of the picture's width apart and 0.545 of its height down.
+ */
 function drawSunglasses(p: p5, a: FaceAnchors) {
-  const s = a.size
-  const eyeGap = dist(a.leftEye, a.rightEye)
-  const half = eyeGap / 2
-  const w = eyeGap * 0.86
-  const h = s * 0.29
-  const top = -h * 0.45
+  const art = picture(ART.sunglasses)
+  if (!art) return
+  const eyeGap = Math.max(1, dist(a.leftEye, a.rightEye))
   const center = mid(a.leftEye, a.rightEye)
-
   p.translate(center.x, center.y)
   p.rotate(a.angle)
-
-  // Temples, then the lenses over them.
-  p.stroke(SHADES.frame)
-  p.strokeWeight(Math.max(2, s * 0.035))
-  for (const side of [-1, 1]) p.line(side * (half + w / 2), top + h * 0.15, side * s * 0.52, top + h * 0.1)
-
-  const lens = p.color(SHADES.lens)
-  lens.setAlpha(225)
-  p.fill(lens)
-  p.strokeWeight(Math.max(2, s * 0.025))
-  for (const side of [-1, 1]) {
-    const inner = h * 0.5
-    const outer = h * 0.4
-    // Corner radii: top-left, top-right, bottom-right, bottom-left.
-    if (side < 0) p.rect(-half - w / 2, top, w, h, h * 0.12, h * 0.12, inner, outer)
-    else p.rect(half - w / 2, top, w, h, h * 0.12, h * 0.12, outer, inner)
-  }
-
-  // Brow bar, also the bridge.
-  p.strokeWeight(Math.max(3, s * 0.05))
-  p.line(-half - w / 2, top, half + w / 2, top)
-
-  // Two slanted reflections on each lens.
-  const shine = p.color(SHINE)
-  shine.setAlpha(120)
-  p.stroke(shine)
-  for (const x of [-half, half]) {
-    p.strokeWeight(Math.max(1.5, s * 0.026))
-    p.line(x - w * 0.24, top + h * 0.6, x - w * 0.08, top + h * 0.25)
-    p.strokeWeight(Math.max(1, s * 0.012))
-    p.line(x - w * 0.12, top + h * 0.64, x + w * 0.04, top + h * 0.29)
-  }
+  const width = eyeGap / 0.41
+  const height = (width * art.naturalHeight) / art.naturalWidth
+  context(p).drawImage(art, -width / 2, -height * 0.545, width, height)
 }
 
 /* --- animal hoods --- */
 
-/** The see-through part. Every hood layer has this cut out, so the face stays visible. */
-const OPENING = symmetric([
-  [0, -0.65], [0.31, -0.65], [0.53, -0.42], [0.53, -0.08],
-  [0.53, 0.3], [0.33, 0.665], [0, 0.665],
-])
+/** The see-through part of a hood, in face units: the hood's face hole is fitted onto this box. */
+const OPENING = { x: -0.53, y: -0.65, w: 1.06, h: 1.315 }
 
-/**
- * One connected wool outline: a round puff between each pair of neighboring
- * points. Give the right half clockwise from the top; the left half is mirrored.
- */
-function fluffy(half: [number, number][]): string {
-  const points = [...half, ...half.map(([x, y]): [number, number] => [-x, y]).reverse()]
-  const puffs = points.map(([x, y], i) => {
-    const [px, py] = points.at(i - 1)!
-    const r = (Math.hypot(x - px, y - py) * 0.56).toFixed(3)
-    return `A${r},${r} 0 0 1 ${x},${y}`
-  })
-  return `M${points.at(-1)}${puffs.join('')}Z`
-}
+/** A hood picture's face hole, as fractions of the picture's width and height. */
+type Hole = { x0: number; y0: number; x1: number; y1: number }
+const SHEEP_HOLE: Hole = { x0: 170 / 640, y0: 178 / 618, x1: 463 / 640, y1: 532 / 618 }
+// The squirrel's tail rises on the right, so its hole is left of the picture's middle.
+const SQUIRREL_HOLE: Hole = { x0: 144 / 616, y0: 294 / 640, x1: 369 / 616, y1: 608 / 640 }
 
-const SHEEP_WOOL = fluffy([
-  [0.27, -1.07], [0.67, -0.86], [0.85, -0.44],
-  [0.83, 0.03], [0.64, 0.45], [0.23, 0.75],
-])
-/** Beige edge around the face. Three locks of wool hang into its top. */
-const SHEEP_RIM =
-  'M-0.4,-0.72A0.16,0.16 0 0 0 -0.14,-0.84A0.145,0.145 0 0 0 0.14,-0.84A0.16,0.16 0 0 0 0.4,-0.72' +
-  'C0.54,-0.6 0.6,-0.36 0.6,-0.1C0.6,0.32 0.38,0.725 0,0.725C-0.38,0.725 -0.6,0.32 -0.6,-0.1C-0.6,-0.36 -0.54,-0.6 -0.4,-0.72Z'
-/** Right ear: a small leaf that droops outward from under the wool. */
-const SHEEP_EAR = 'M0.74,-0.42C0.92,-0.46 1.14,-0.32 1.18,-0.1C1.2,0.02 1.12,0.07 1.02,0.03C0.88,-0.02 0.78,-0.1 0.72,-0.2Z'
-const SHEEP_EAR_INNER = 'M0.84,-0.32C0.97,-0.32 1.08,-0.22 1.11,-0.09C1.12,-0.02 1.08,0 1.02,-0.03C0.94,-0.07 0.87,-0.13 0.82,-0.2Z'
-
-/** Round head whose lower sides puff out into full cheeks. */
-const SQUIRREL_HEAD = symmetric([
-  [0, -1.13], [0.43, -1.13], [0.74, -0.86], [0.75, -0.36],
-  [0.86, -0.28], [0.92, -0.1], [0.9, 0.12],
-  [0.86, 0.5], [0.48, 0.78], [0, 0.78],
-])
-/** Thin at the forehead, then fills the cheeks. */
-const SQUIRREL_CREAM = symmetric([
-  [0, -0.69], [0.33, -0.69], [0.56, -0.48], [0.58, -0.2],
-  [0.7, -0.17], [0.79, -0.02], [0.77, 0.16],
-  [0.72, 0.46], [0.42, 0.72], [0, 0.72],
-])
-
-/** Short tapered strokes that follow the curve of the head. */
-const SQUIRREL_STRIPES =
-  'M0,-1.06C0.045,-1.06 0.045,-0.98 0,-0.8C-0.045,-0.98 -0.045,-1.06 0,-1.06Z' +
-  'M0.15,-1.02C0.2,-1.02 0.21,-0.94 0.2,-0.81C0.14,-0.92 0.1,-1.01 0.15,-1.02Z' +
-  'M-0.15,-1.02C-0.2,-1.02 -0.21,-0.94 -0.2,-0.81C-0.14,-0.92 -0.1,-1.01 -0.15,-1.02Z'
-
-/** Sheep: one fluffy ivory hood, small drooping ears and wool locks on the forehead. */
-function drawSheep(p: p5, a: FaceAnchors) {
+/** Hood: a painted hood whose face hole sits on OPENING, so the eyes, nose and mouth stay visible. */
+function drawHood(p: p5, a: FaceAnchors, path: string, hole: Hole) {
+  const art = picture(path)
+  if (!art) return
   enterFaceUnits(p, a)
-  for (const side of [-1, 1]) {
-    p.push()
-    p.scale(side, 1)
-    fillPath(p, SHEEP_EAR, SHEEP.beige)
-    fillPath(p, SHEEP_EAR_INNER, SHEEP.ear)
-    p.pop()
-  }
-  // A thin beige edge keeps the ivory wool visible on bright backgrounds.
-  p.stroke(SHEEP.edge)
-  p.strokeWeight(0.03)
-  context(p).stroke(cachedPath(SHEEP_WOOL))
-  p.noStroke()
-  fillPath(p, SHEEP_WOOL + OPENING, SHEEP.wool)
-  fillPath(p, SHEEP_RIM + OPENING, SHEEP.beige)
-}
-
-/** Squirrel: caramel hood, rounded top ears, three short stripes and full cream cheeks. */
-function drawSquirrel(p: p5, a: FaceAnchors) {
-  enterFaceUnits(p, a)
-  // Ears first: the head covers their base, so they grow out of it.
-  for (const side of [-1, 1]) {
-    p.push()
-    p.translate(side * 0.5, -1.06)
-    p.rotate(side * 0.3)
-    p.fill(SQUIRREL.fur)
-    p.ellipse(0, 0, 0.42, 0.64)
-    p.fill(SQUIRREL.brown)
-    p.ellipse(0, 0, 0.2, 0.38)
-    p.pop()
-  }
-  fillPath(p, SQUIRREL_HEAD + OPENING, SQUIRREL.fur)
-  fillPath(p, SQUIRREL_CREAM + OPENING, SQUIRREL.cream)
-  fillPath(p, SQUIRREL_STRIPES, SQUIRREL.brown)
+  const w = OPENING.w / (hole.x1 - hole.x0)
+  const h = OPENING.h / (hole.y1 - hole.y0)
+  context(p).drawImage(art, OPENING.x - hole.x0 * w, OPENING.y - hole.y0 * h, w, h)
 }

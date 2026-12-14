@@ -8,6 +8,8 @@
  * - The loop watches the preview fps: below 22 fps it detects less often,
  *   above 27 fps it speeds back up. Face runs faster than hands because the
  *   filter must follow the face; a gesture only needs ~6 checks per second.
+ *   faceMesh costs more per face in view (up to MAX_FACES), which lowers the
+ *   fps and so slows face detection down through the same throttle.
  * - Unmount stops the loop. Model load errors call onError once per model,
  *   and shooting with Space/button keeps working.
  */
@@ -22,7 +24,8 @@ export interface DetectionOptions {
   fpsRef: { current: number }
   faceNeeded: boolean
   handNeeded: boolean
-  onFace: (face: FacePrediction | null) => void
+  /** Every face in view (up to MAX_FACES), empty when none. */
+  onFace: (faces: FacePrediction[]) => void
   onHand: (hand: HandPrediction | null) => void
   onError: (model: 'face' | 'hand', err: unknown) => void
 }
@@ -124,8 +127,8 @@ export function useDetection(opts: DetectionOptions) {
         try {
           if (o.faceNeeded && faceModel.current && performance.now() - lastFace >= faceGap) {
             lastFace = performance.now()
-            const [face] = await faceModel.current.detect(video)
-            if (!stopped) latest.current.onFace(face ?? null)
+            const faces = await faceModel.current.detect(video)
+            if (!stopped) latest.current.onFace(faces ?? [])
           }
           const h = latest.current
           if (h.handNeeded && handModel.current && performance.now() - lastHand >= handGap) {
