@@ -70,6 +70,8 @@
   --z-toast: 500;
   --z-tooltip: 600;
   --rule-hair: 1px;
+  /* Smallest tap target on touch screens (Apple HIG and WCAG 2.5.5). */
+  --tap-min: 44px;
 }
 @media (max-width: 60rem) { :root { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
 @media (max-width: 40rem) { :root { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
