@@ -11,6 +11,7 @@ import FilterPanel from './FilterPanel'
 import FramePanel from './FramePanel'
 import type { PenTool } from './PenLayer'
 import PenPanel from './PenPanel'
+import { EMPTY_HISTORY, commitPen, redoPen as redoStep, undoPen as undoStep } from './penHistory'
 import { PenQuickBar, TextQuickBar } from './QuickBars'
 import StickerPanel from './StickerPanel'
 import TextPanel from './TextPanel'
@@ -45,8 +46,8 @@ export default function DecorateScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [tab, setTab] = useState('frame')
   const [penTool, setPenTool] = useState<PenTool>({ mode: 'pen', color: '#1d1d1f', size: PEN_SIZE.default })
-  // "모두 지우기" can be undone once: the cleared strokes wait here.
-  const [cleared, setCleared] = useState<PenStroke[] | null>(null)
+  // Undo and redo steps for the pen (new stroke, 모두 지우기).
+  const [penHistory, setPenHistory] = useState(EMPTY_HISTORY)
   const penActive = tab === 'pen'
   // Preview zoom: 1 = fit. Ctrl/⌘ + wheel or pinch steps through ZOOMS too.
   const [zoomIdx, setZoomIdx] = useState(0)
@@ -59,23 +60,31 @@ export default function DecorateScreen() {
 
   const onPenStroke = useCallback(
     (stroke: PenStroke) => {
-      setCleared(null)
-      updateDecor({ pen: [...(useApp.getState().decor.pen ?? []), stroke] })
+      const before = useApp.getState().decor.pen ?? []
+      setPenHistory((h) => commitPen(h, before))
+      updateDecor({ pen: [...before, stroke] })
     },
     [updateDecor],
   )
-  const undoPen = () => {
-    if (strokes.length) updateDecor({ pen: strokes.slice(0, -1) })
-    else if (cleared) {
-      updateDecor({ pen: cleared })
-      setCleared(null)
-    }
-  }
+  const undoPen = useCallback(() => {
+    const step = undoStep(penHistory, useApp.getState().decor.pen ?? [])
+    if (!step) return
+    setPenHistory(step.history)
+    updateDecor({ pen: step.pen })
+  }, [penHistory, updateDecor])
+  const redoPen = useCallback(() => {
+    const step = redoStep(penHistory, useApp.getState().decor.pen ?? [])
+    if (!step) return
+    setPenHistory(step.history)
+    updateDecor({ pen: step.pen })
+  }, [penHistory, updateDecor])
   const clearPen = () => {
     if (!strokes.length) return
-    setCleared(strokes)
+    setPenHistory((h) => commitPen(h, strokes))
     updateDecor({ pen: [] })
   }
+  const canUndo = strokes.length > 0 || penHistory.past.length > 0
+  const canRedo = penHistory.future.length > 0
 
   // Dev fallback: opened without photos, show the brand samples (store untouched).
   const shots = useMemo<(ComposeShot | null)[]>(
@@ -116,6 +125,12 @@ export default function DecorateScreen() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return
+      if (penActive && (e.metaKey || e.ctrlKey) && (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y')) {
+        e.preventDefault()
+        if (e.key.toLowerCase() === 'y' || e.shiftKey) redoPen()
+        else undoPen()
+        return
+      }
       if (e.key === 'Escape') {
         setSelectedId(null)
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -156,7 +171,7 @@ export default function DecorateScreen() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedId, deleteSelected, updateSticker, rotateSelected, scaleSelected, layout])
+  }, [selectedId, deleteSelected, updateSticker, rotateSelected, scaleSelected, layout, penActive, undoPen, redoPen])
 
   const onAddSticker = (src: string, natural: { width: number; height: number }) => {
     const sticker = makeSticker(src, natural, layout, decor.stickers, decor.theme)
@@ -245,8 +260,10 @@ export default function DecorateScreen() {
             <PenQuickBar
               tool={penTool}
               onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
-              canUndo={strokes.length > 0 || cleared !== null}
+              canUndo={canUndo}
+              canRedo={canRedo}
               onUndo={undoPen}
+              onRedo={redoPen}
             />
           ) : tab === 'text' ? (
             <TextQuickBar dateOn={decor.dateOn} text={decor.text} />
@@ -290,9 +307,11 @@ export default function DecorateScreen() {
               <PenPanel
                 tool={penTool}
                 onTool={(patch) => setPenTool((t) => ({ ...t, ...patch }))}
-                canUndo={strokes.length > 0 || cleared !== null}
+                canUndo={canUndo}
+                canRedo={canRedo}
                 canClear={strokes.length > 0}
                 onUndo={undoPen}
+                onRedo={redoPen}
                 onClear={clearPen}
               />
             </TabsContent>
