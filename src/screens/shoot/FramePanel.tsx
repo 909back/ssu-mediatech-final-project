@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { composeLayout } from '@/lib/compose'
+import { composeLayout, composeOverPhotoLayer } from '@/lib/compose'
 import type { Layout } from '@/lib/layouts'
 import { frameCellRects } from '@/lib/simpleFrame'
 import { CELL_RADIUS } from '@/lib/simpleFrameDraw'
@@ -45,10 +45,11 @@ interface FramePanelProps {
 /**
  * Empty frame drawn by composeLayout at the panel's pixel size. It depends on
  * the layout, the size and the frame decor only, so it is never composed per
- * camera frame or per shot; the photos sit on top as DOM images.
+ * camera frame or per shot; the photos sit on top as DOM images, and `over`
+ * (ornaments, the simple frame's pose) goes over them like in the saved image.
  */
 function useEmptyFrame(layout: Layout, eightShotMode: boolean, count: number, scale: number, decor: Decor) {
-  const [frame, setFrame] = useState<{ key: string; canvas: HTMLCanvasElement; dark: boolean } | null>(null)
+  const [frame, setFrame] = useState<{ key: string; canvas: HTMLCanvasElement; over: HTMLCanvasElement | null; dark: boolean } | null>(null)
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
   // Rounded so tiny panel size changes reuse the same render.
   const pxScale = Math.min(1, Math.ceil(scale * dpr * 20) / 20)
@@ -58,11 +59,14 @@ function useEmptyFrame(layout: Layout, eightShotMode: boolean, count: number, sc
     if (pxScale <= 0) return
     let cancelled = false
     const empty = Array.from({ length: count }, () => null)
-    composeLayout(empty, layout, decor, { scale: pxScale, eightShotMode, stickers: false })
-      .then((canvas) => {
+    Promise.all([
+      composeLayout(empty, layout, decor, { scale: pxScale, eightShotMode, stickers: false }),
+      composeOverPhotoLayer(layout, decor, { scale: pxScale, eightShotMode }),
+    ])
+      .then(([canvas, over]) => {
         if (cancelled) return
         const first = frameCellRects(layout, eightShotMode, decor.theme)[0]
-        setFrame({ key, canvas, dark: first ? isDarkAround(canvas, first, pxScale) : true })
+        setFrame({ key, canvas, over, dark: first ? isDarkAround(canvas, first, pxScale) : true })
       })
       .catch(() => {
         // Keep the plain card underneath; the cells still show numbers and photos.
@@ -89,6 +93,17 @@ function isDarkAround(canvas: HTMLCanvasElement, cell: { x: number; y: number; h
   return sum / (data.length / 4) < 140
 }
 
+/** CSS clip path covering the given cell rects (rounded by `r`), in panel pixels. */
+function cellsClipPath(cells: { x: number; y: number; w: number; h: number }[], s: number, r: number) {
+  const d = cells
+    .map(({ x, y, w, h }) => {
+      const [l, t, rt, b] = [x * s, y * s, (x + w) * s, (y + h) * s]
+      return `M${l + r} ${t}H${rt - r}A${r} ${r} 0 0 1 ${rt} ${t + r}V${b - r}A${r} ${r} 0 0 1 ${rt - r} ${b}H${l + r}A${r} ${r} 0 0 1 ${l} ${b - r}V${t + r}A${r} ${r} 0 0 1 ${l + r} ${t}Z`
+    })
+    .join('')
+  return `path('${d || 'M0 0Z'}')`
+}
+
 /**
  * The current frame (store decor, without stickers, text or pen) drawn at small scale. Cells fill as shots land; the next
  * empty cell has a dashed outline. In review, a click selects a cell and shows
@@ -113,18 +128,30 @@ export default function FramePanel({
   const rendered = useEmptyFrame(layout, eightShotMode, shots.length, scale, decor)
   const frame = rendered?.canvas ?? null
   const outline = !rendered || rendered.dark ? 'outline-paper' : 'outline-ink'
+  const over = rendered?.over ?? null
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const overRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
-    const el = canvasRef.current
-    if (!el || !frame) return
-    el.width = frame.width
-    el.height = frame.height
-    el.getContext('2d')?.drawImage(frame, 0, 0)
-  }, [frame])
+    for (const [el, src] of [
+      [canvasRef.current, frame],
+      [overRef.current, over],
+    ] as const) {
+      if (!el || !src) continue
+      el.width = src.width
+      el.height = src.height
+      el.getContext('2d')?.drawImage(src, 0, 0)
+    }
+  }, [frame, over])
 
   // compose rounds cells only in the simple frame
   const radius = decor.theme === 'basic' ? CELL_RADIUS * scale : 0
+  // The over-photo layer only where a photo covers the frame; elsewhere the empty frame already has it.
+  const overClip = cellsClipPath(
+    rects.filter((r) => shots[r.shotIndex]),
+    scale,
+    radius,
+  )
 
   return (
     <div
@@ -178,12 +205,12 @@ export default function FramePanel({
                   type="button"
                   aria-label={`${r.shotIndex + 1}번째 사진 선택`}
                   aria-pressed={selected}
-                  className="absolute inset-0 cursor-pointer transition-colors hover:bg-ink/10 focus-visible:-outline-offset-2"
+                  className="absolute inset-0 z-20 cursor-pointer transition-colors hover:bg-ink/10 focus-visible:-outline-offset-2"
                   onClick={() => onSelectCell(selected ? null : cell)}
                 />
               )}
               {selected && (
-                <div className="pointer-events-none absolute inset-0 grid place-items-center bg-ink/30">
+                <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-ink/30">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -199,6 +226,14 @@ export default function FramePanel({
           </div>
         )
       })}
+      {over && (
+        <canvas
+          ref={overRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-10 size-full"
+          style={{ clipPath: overClip }}
+        />
+      )}
     </div>
   )
 }
