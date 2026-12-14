@@ -5,6 +5,7 @@ import { Camera, Loader2, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { startCamera } from '@/lib/camera'
 import { loadMl5 } from '@/lib/ml5'
+import { preloadStage } from '@/lib/preload'
 import { prefersReducedMotion } from '@/lib/motion'
 import { useApp } from '@/store/useApp'
 import StartError, { type StartErrorKind } from './StartError'
@@ -62,6 +63,11 @@ export default function StartScreen() {
     BANNERS.forEach((b) => {
       new Image().src = b.src
     })
+  }, [])
+  // Warm what the frame screen draws next: sample photos and the current theme's art.
+  useEffect(() => {
+    const { layoutId, decor } = useApp.getState()
+    preloadStage('start', { layoutId, theme: decor.theme, frameColor: decor.frameColor })
   }, [])
   const itemsRef = useRef<HTMLDivElement>(null)
 
