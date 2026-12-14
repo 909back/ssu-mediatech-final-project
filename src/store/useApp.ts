@@ -7,6 +7,7 @@
  * Outside React (p5 sketches, lib code): useApp.getState(), useApp.setState().
  */
 import { create } from 'zustand'
+import { clearImageCache } from '@/lib/imageCache'
 import { DEFAULT_LAYOUT_ID, getLayout, shotCount, type Layout, type LayoutId } from '@/lib/layouts'
 
 export type { LayoutId } from '@/lib/layouts'
@@ -241,7 +242,10 @@ export const useApp = create<AppStore>()((set, get) => ({
       decor: { ...s.decor, stickers: s.decor.stickers.filter((st) => st.id !== id) },
     })),
 
-  reset: () => set({ ...initialState(), cameraStatus: get().cameraStatus }),
+  reset: () => {
+    clearImageCache()
+    set({ ...initialState(), cameraStatus: get().cameraStatus })
+  },
 
 
   // --- guide (사용법), v3 ---

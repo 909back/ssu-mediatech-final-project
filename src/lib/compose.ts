@@ -47,6 +47,7 @@ import type { Decor, Shot, Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
 import { frameArtFiles } from '@/lib/framePresets'
 import { penLayerCanvas } from '@/lib/pen'
+import { clearImageCache, loadImage } from '@/lib/imageCache'
 
 /* ------------------------------------------------------------------ types -- */
 
@@ -105,25 +106,7 @@ const phraseFont = (theme: Decor['theme']): PhraseFont => (theme === 'christmas'
 
 /* -------------------------------------------------------------- images -- */
 
-const imageCache = new Map<string, Promise<HTMLImageElement>>()
-
-/** Load (and cache) an image from a dataURL or URL. */
-export function loadImage(src: string): Promise<HTMLImageElement> {
-  let p = imageCache.get(src)
-  if (!p) {
-    p = new Promise((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = () => {
-        imageCache.delete(src)
-        reject(new Error(`image failed to load: ${src.slice(0, 64)}`))
-      }
-      img.src = src
-    })
-    imageCache.set(src, p)
-  }
-  return p
-}
+export { clearImageCache, loadImage }
 
 async function toDrawable(source: ImageSource | null | undefined): Promise<Drawable | null> {
   if (!source) return null
