@@ -84,14 +84,14 @@ const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['forest', 'campus', 'retr
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
 /**
- * The 크리스마스 2x3 and 2x4 art has a felt village on the left and the squirrel on the right
- * that reach further in than the other themes' corners. Measured on all three colors (bg and
- * ornaments composited, footer text band): the village and its snow end at x 445 (2x3) and
- * x 442 (2x4), the squirrel starts at x 875 or later. The inset plus the 0.4 * pad margin in
- * footerTextWidth lands on the village edge, so the phrase (centered) stays between them.
- * 1x4 keeps the shared inset.
+ * The 크리스마스 art has a felt village (or a house and snowman on 1x4) on the left and the
+ * squirrel on the right that reach further in than the other themes' corners. Measured on all
+ * three colors (bg and ornaments composited, the 60 px footer band the phrase sits in): the
+ * left art ends at x 445 (2x3), x 442 (2x4) and x 208 (1x4), the squirrel starts at x 875 or
+ * later (2x3, 2x4) and x 427 or later (1x4). The inset plus the 0.4 * pad margin in
+ * footerTextWidth lands on the left edge, so the phrase (centered) stays between them.
  */
-const CHRISTMAS_ART_INSET: Partial<Record<Layout['id'], number>> = { '2x3': 426, '2x4': 426 }
+const CHRISTMAS_ART_INSET: Record<Layout['id'], number> = { '1x4': 192, '2x3': 426, '2x4': 426 }
 
 function frameArtSrc(L: Layout, theme: string, frameColor: string): { src: string; overlay?: string; inset: number } | null {
   const size = `${L.width}x${L.height}`
@@ -100,8 +100,7 @@ function frameArtSrc(L: Layout, theme: string, frameColor: string): { src: strin
   // (transparent) over them, so the garland hangs over the photo corners.
   if (theme === 'christmas') {
     const base = `/frames/christmas-${christmasArt(frameColor)}-${L.id}`
-    const inset = CHRISTMAS_ART_INSET[L.id] ?? FRAME_ART_INSET[size]
-    return { src: asset(`${base}-bg.webp`), overlay: asset(`${base}-ornaments.webp`), inset }
+    return { src: asset(`${base}-bg.webp`), overlay: asset(`${base}-ornaments.webp`), inset: CHRISTMAS_ART_INSET[L.id] }
   }
   if (!FRAME_ART_THEMES.has(theme)) return null
   return { src: asset(`/frames/${theme}-${size}.webp`), inset: FRAME_ART_INSET[size] }
