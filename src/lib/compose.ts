@@ -83,13 +83,23 @@ export { FRAME_COLORS } from '@/lib/framePresets'
  */
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
+/**
+ * The 크리스마스 art has a felt village (or a house and snowman on 1x4) on the left and the
+ * squirrel on the right that reach further in than the other themes' corners. Measured on all
+ * three colors (bg and ornaments composited, the 60 px footer band the phrase sits in): the
+ * left art ends at x 445 (2x3), x 442 (2x4) and x 208 (1x4), the squirrel starts at x 875 or
+ * later (2x3, 2x4) and x 427 or later (1x4). The inset plus the 0.4 * pad margin in
+ * footerTextWidth lands on the left edge, so the phrase (centered) stays between them.
+ */
+const CHRISTMAS_ART_INSET: Record<Layout['id'], number> = { '1x4': 192, '2x3': 426, '2x4': 426 }
 
 function frameArtSrc(L: Layout, theme: string, frameColor: string): { src: string; overlay?: string; inset: number } | null {
   const size = `${L.width}x${L.height}`
   if (!(size in FRAME_ART_INSET)) return null
   const files = frameArtFiles(L, theme, frameColor)
   if (!files) return null
-  return { src: asset(files.src), overlay: files.overlay && asset(files.overlay), inset: FRAME_ART_INSET[size] }
+  const inset = theme === 'christmas' ? CHRISTMAS_ART_INSET[L.id] : FRAME_ART_INSET[size]
+  return { src: asset(files.src), overlay: files.overlay && asset(files.overlay), inset }
 }
 
 const CHARACTER = asset('/brand/character.webp')
