@@ -1,4 +1,4 @@
-import { Eraser, PenLine, Trash2, Undo2 } from 'lucide-react'
+import { Eraser, PenLine, Redo2, Trash2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Slider } from '@/components/ui/slider'
@@ -12,14 +12,16 @@ interface Props {
   tool: PenTool
   onTool: (patch: Partial<PenTool>) => void
   canUndo: boolean
+  canRedo: boolean
   canClear: boolean
   onUndo: () => void
+  onRedo: () => void
   onClear: () => void
 }
 
 const selectedRing = 'ring-[3px] ring-brand-8 ring-offset-2 ring-offset-paper'
 
-export default function PenPanel({ tool, onTool, canUndo, canClear, onUndo, onClear }: Props) {
+export default function PenPanel({ tool, onTool, canUndo, canRedo, canClear, onUndo, onRedo, onClear }: Props) {
   const isPen = tool.mode === 'pen'
   return (
     <div className="flex flex-col gap-6">
@@ -92,7 +94,11 @@ export default function PenPanel({ tool, onTool, canUndo, canClear, onUndo, onCl
           <Undo2 />
           되돌리기
         </Button>
-        <Button variant="outline" disabled={!canClear} onClick={onClear}>
+        <Button variant="outline" disabled={!canRedo} onClick={onRedo}>
+          <Redo2 />
+          다시 하기
+        </Button>
+        <Button variant="outline" className="col-span-2" disabled={!canClear} onClick={onClear}>
           <Trash2 />
           모두 지우기
         </Button>
