@@ -186,13 +186,47 @@ export default function DecorateScreen() {
   const order = [...decor.stickers].sort((a, b) => a.z - b.z)
   const rank = selected ? order.findIndex((s) => s.id === selected.id) : -1
 
+  // Selected sticker tools: under the photo on desktop, at the top of the tool sheet on phones.
+  const stickerBar = selected ? (
+    <div className="flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card) max-lg:relative max-lg:max-w-full max-lg:overflow-x-auto lg:gap-1">
+      <Button variant="ghost" size="icon-sm" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기 ( [ )" onClick={() => rotateSelected(-15)}>
+        <RotateCcw />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기 ( ] )" onClick={() => rotateSelected(15)}>
+        <RotateCw />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="작게" title="작게 ( - )" onClick={() => scaleSelected(1 / 1.1)}>
+        <Minus />
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="크게" title="크게 ( + )" onClick={() => scaleSelected(1.1)}>
+        <Plus />
+      </Button>
+      <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-rule-2" />
+      <Button variant="ghost" size="sm" disabled={rank >= order.length - 1} onClick={() => reorder(1)}>
+        <ArrowUpToLine />
+        <span className="max-lg:sr-only">앞으로</span>
+      </Button>
+      <Button variant="ghost" size="sm" disabled={rank <= 0} onClick={() => reorder(-1)}>
+        <ArrowDownToLine />
+        <span className="max-lg:sr-only">뒤로 보내기</span>
+      </Button>
+      <Button variant="ghost" size="sm" onClick={deleteSelected}>
+        <Trash2 />
+        <span className="max-lg:sr-only">삭제</span>
+      </Button>
+    </div>
+  ) : null
+
   return (
-    <section className="flex flex-col gap-6 px-4 pb-6 lg:h-full lg:px-8 lg:pb-8">
-      <div className="flex min-h-0 flex-1 flex-col gap-6 lg:flex-row lg:gap-8">
-      <div className="relative flex h-[640px] min-w-0 shrink-0 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto lg:flex-1">
-        {/* Zoom, top right of the preview card */}
+    // Phones: one screen, no page scroll. The strip takes what is left above a fixed tool sheet
+    // (tool options, then the tab bar), like the VSCO and Instagram editors.
+    <section className="flex h-[calc(100dvh-var(--header-h))] flex-col gap-3 px-4 pb-3 lg:h-full lg:gap-6 lg:px-8 lg:pb-8">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row lg:gap-8">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-auto">
+        {/* Zoom, top right of the preview card. Phones stack it down the right edge, so the strip
+            can use the full height of the card instead of starting below it. */}
         <div
-          className="absolute top-3 right-3 z-30 flex items-center gap-0.5 rounded-full bg-card p-1 shadow-(--shadow-card)"
+          className="absolute top-2 right-2 z-30 flex flex-col items-center gap-0.5 lg:flex-row lg:top-3 lg:right-3 rounded-full bg-card p-1 shadow-(--shadow-card)"
           role="group"
           aria-label="사진 크게 보기"
         >
@@ -203,7 +237,7 @@ export default function DecorateScreen() {
             type="button"
             onClick={() => setZoomIdx(0)}
             title="화면에 맞추기"
-            className="h-8 min-w-14 rounded-full px-2 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
+            className="h-11 min-w-11 rounded-full px-1 lg:h-8 lg:min-w-14 lg:px-2 text-sm font-semibold text-ink tabular-nums hover:bg-paper-2"
           >
             {zoom === 1 ? '맞춤' : `${Math.round(zoom * 100)}%`}
           </button>
@@ -211,7 +245,7 @@ export default function DecorateScreen() {
             <ZoomIn />
           </Button>
         </div>
-        <div className="flex min-h-0 flex-1 px-8 pt-14 pb-2">
+        <div className="flex min-h-0 flex-1 px-16 py-2 lg:px-8 lg:pt-14 lg:pb-2">
           <DecoratePreview
             shots={shots}
             layout={layout}
@@ -227,35 +261,10 @@ export default function DecorateScreen() {
             onZoomStep={zoomStep}
           />
         </div>
-        <div className="flex h-16 shrink-0 items-center justify-center gap-4 px-6">
+        {/* Desktop only. Phones show these controls in the tool sheet, so the strip never resizes mid-drag. */}
+        <div className="z-30 hidden h-16 shrink-0 items-center justify-center gap-4 px-6 lg:flex">
           {selected ? (
-            <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-(--shadow-card)">
-              <Button variant="ghost" size="icon-sm" aria-label="왼쪽으로 돌리기" title="왼쪽으로 돌리기 ( [ )" onClick={() => rotateSelected(-15)}>
-                <RotateCcw />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="오른쪽으로 돌리기" title="오른쪽으로 돌리기 ( ] )" onClick={() => rotateSelected(15)}>
-                <RotateCw />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="작게" title="작게 ( - )" onClick={() => scaleSelected(1 / 1.1)}>
-                <Minus />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="크게" title="크게 ( + )" onClick={() => scaleSelected(1.1)}>
-                <Plus />
-              </Button>
-              <span aria-hidden className="mx-1 h-5 w-px bg-rule-2" />
-              <Button variant="ghost" size="sm" disabled={rank >= order.length - 1} onClick={() => reorder(1)}>
-                <ArrowUpToLine />
-                앞으로
-              </Button>
-              <Button variant="ghost" size="sm" disabled={rank <= 0} onClick={() => reorder(-1)}>
-                <ArrowDownToLine />
-                뒤로 보내기
-              </Button>
-              <Button variant="ghost" size="sm" onClick={deleteSelected}>
-                <Trash2 />
-                삭제
-              </Button>
-            </div>
+            stickerBar
           ) : penActive ? (
             <PenQuickBar
               tool={penTool}
@@ -271,7 +280,7 @@ export default function DecorateScreen() {
         </div>
       </div>
 
-      <aside className="flex shrink-0 flex-col lg:w-[360px]">
+      <aside className="flex h-[clamp(220px,38dvh,340px)] shrink-0 flex-col lg:h-auto lg:w-[360px]">
         <Tabs
           value={tab}
           onValueChange={(v) => {
@@ -280,7 +289,8 @@ export default function DecorateScreen() {
           }}
           className="min-h-0 flex-1 gap-0"
         >
-          <div className="pb-5">
+          {/* Phones: the tab bar sits at the bottom, under the options it opens. */}
+          <div className="order-last pt-2 lg:order-none lg:pt-0 lg:pb-5">
             <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="frame">프레임</TabsTrigger>
               <TabsTrigger value="filter">필터</TabsTrigger>
@@ -289,7 +299,8 @@ export default function DecorateScreen() {
               <TabsTrigger value="pen">펜</TabsTrigger>
             </TabsList>
           </div>
-          <div ref={panelScrollRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1 pb-5">
+          {stickerBar && <div className="flex justify-center pb-2 lg:hidden">{stickerBar}</div>}
+          <div ref={panelScrollRef} className="scroll-fade min-h-0 flex-1 overflow-y-auto px-1 pb-3 lg:pb-5">
             <TabsContent value="frame">
               <FramePanel shots={shots} layout={layout} eightShotMode={eightShotMode} decor={decor} />
             </TabsContent>

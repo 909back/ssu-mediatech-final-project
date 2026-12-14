@@ -76,6 +76,18 @@ const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'squirrel', label: '다람쥐', Icon: Squirrel },
 ]
 
+/** Squirrel poses for the "포즈 바꿔요!" badge: circle-cropped art that pops out above its circle. */
+const BADGE_POSES = ['vsign', 'camera', 'wink', 'heart', 'cheeks', 'wave'].map((p) => asset(`/brand/poses/badge-${p}.webp`))
+
+/** A random badge pose other than the one shown last. */
+function pickPose(prev: string | null) {
+  const pool = BADGE_POSES.filter((p) => p !== prev)
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
+/** Dev only: ?badge=pose or ?badge=count holds the on-preview badge still over a sample photo, for design renders. */
+const DEV_BADGE = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('badge') : null
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Fit a box of `aspect` (w/h) inside `box`. */
@@ -134,11 +146,12 @@ export default function ShootScreen() {
 
   // --- session state ---
   const [shooting, setShooting] = useState(false)
-  const [count, setCount] = useState<number | null>(null)
+  const [count, setCount] = useState<number | null>(DEV_BADGE === 'count' ? 3 : null)
   /** 1-based number of the shot being counted down / just taken, for the on-preview label. */
-  const [shotNo, setShotNo] = useState<number | null>(null)
+  const [shotNo, setShotNo] = useState<number | null>(DEV_BADGE ? 1 : null)
   /** Between two shots of one session: "포즈 바꿔요". */
-  const [between, setBetween] = useState(false)
+  const [between, setBetween] = useState(DEV_BADGE === 'pose')
+  const [pose, setPose] = useState<string>(() => pickPose(null))
   /** Text for the one screen-reader live region (stays mounted, only its text changes). */
   const [announce, setAnnounce] = useState('')
   const [selectedCell, setSelectedCell] = useState<number | null>(null)
@@ -146,6 +159,10 @@ export default function ShootScreen() {
   const [handView, setHandView] = useState<HandView | null>(null)
   const [cooling, setCooling] = useState(false)
   const session = useRef<{ cancelled: boolean } | null>(null)
+  /** Set while the back dialog is open; a running session waits on it. */
+  const paused = useRef<Promise<void> | null>(null)
+  /** Counts every opening of the back dialog, so a wait can tell it opened and closed meanwhile. */
+  const pauseCount = useRef(0)
   const cooldownUntil = useRef(0)
   /** False after a gesture fires or a session ends, until the palm is lowered once. */
   const gestureArmed = useRef(true)
@@ -172,7 +189,7 @@ export default function ShootScreen() {
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  // --- frame sheet size: fits inside its panel with 16px padding on every side ---
+  // --- frame sheet size: fills the panel height, 24px above and below, 16px at the sides ---
   const panelRef = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState({ w: 0, h: 0 })
   useEffect(() => {
@@ -214,6 +231,19 @@ export default function ShootScreen() {
   // Load the filter pictures now, so a filter shows from its first frame.
   useEffect(() => preloadFaceFilters(), [])
 
+  // The back dialog pauses a running session. Closing it (계속 찍기, Esc) or leaving the
+  // screen resumes the wait, and the session then checks whether it was cancelled.
+  useEffect(() => {
+    if (!confirmBack) return
+    pauseCount.current += 1
+    let resume!: () => void
+    paused.current = new Promise<void>((r) => (resume = r))
+    return () => {
+      paused.current = null
+      resume()
+    }
+  }, [confirmBack])
+
   // --- shooting ---
   const flash = useCallback(() => {
     const el = flashRef.current
@@ -230,6 +260,21 @@ export default function ShootScreen() {
     setShooting(true)
     setSelectedCell(null)
     resetHold()
+    /** After each wait: sit out an open back dialog, then say whether to go on. */
+    const keepGoing = async () => {
+      if (paused.current) {
+        setCount(null)
+        await paused.current
+      }
+      if (token.cancelled) return false
+      if (useApp.getState().cameraStatus !== 'ready') {
+        toast.error('카메라 연결이 끊겨 촬영을 멈췄어요', {
+          description: '카메라를 다시 켠 뒤 이어서 찍어 주세요.',
+        })
+        return false
+      }
+      return true
+    }
     try {
       for (;;) {
         const state = useApp.getState()
@@ -240,8 +285,12 @@ export default function ShootScreen() {
         for (let n = state.countdownSec; n >= 1; n--) {
           setCount(n)
           setAnnounce(String(n))
+          const pausesBefore = pauseCount.current
           await wait(1000)
-          if (token.cancelled) return
+          if (!(await keepGoing())) return
+          // The dialog opened during this second (even if it closed again): start this
+          // shot's countdown over.
+          if (pauseCount.current !== pausesBefore) n = state.countdownSec + 1
         }
         setCount(null)
         const instance = p5Ref.current
@@ -254,9 +303,10 @@ export default function ShootScreen() {
         const more = selectNextEmptyIndex(useApp.getState()) >= 0
         setAnnounce(more ? `${index + 1}번째 컷 찍었어요. 포즈를 바꿔요.` : '다 찍었어요')
         if (!more) break
+        setPose(pickPose)
         setBetween(true)
         await wait(PAUSE_AFTER_SHOT_MS)
-        if (token.cancelled) return
+        if (!(await keepGoing())) return
       }
     } catch (err) {
       console.error('[shoot] capture failed', err)
@@ -271,6 +321,11 @@ export default function ShootScreen() {
       startCooldown()
     }
   }, [cell.w, cell.h, clip, flash, resetHold, startCooldown])
+
+  // Load every badge pose up front so the first "포즈 바꿔요!" does not flash in empty.
+  useEffect(() => {
+    for (const src of BADGE_POSES) new Image().src = src
+  }, [])
 
   // Stop a running session when leaving the screen.
   useEffect(
@@ -356,14 +411,16 @@ export default function ShootScreen() {
         })
       } else {
         toast.warning('손 제스처를 불러오지 못했어요', {
-          description: '촬영 버튼이나 스페이스 바로 찍어 주세요.',
+          description: window.matchMedia('(pointer: coarse)').matches
+            ? '촬영 버튼을 눌러 찍어 주세요.'
+            : '촬영 버튼이나 스페이스 바로 찍어 주세요.',
         })
       }
     },
     [setFaceFilter],
   )
 
-  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken
+  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken && !confirmBack
   const { faceStatus, handStatus } = useDetection({
     videoRef: videoEl,
     fpsRef,
@@ -438,7 +495,11 @@ export default function ShootScreen() {
             hint="손바닥을 펴 보세요"
           />
 
-          {!cameraReady && <CameraState status={cameraStatus} onRetry={retry} />}
+          {DEV_BADGE ? (
+            <img src={asset('/brand/sample-vsign.webp')} alt="" className="absolute inset-0 size-full object-cover" />
+          ) : (
+            !cameraReady && <CameraState status={cameraStatus} onRetry={retry} />
+          )}
 
           {/* Gesture control, top right */}
           <div className="absolute top-2 right-2 z-20 lg:top-4 lg:right-4" onPointerUp={blurAfterPointer}>
@@ -466,11 +527,12 @@ export default function ShootScreen() {
           )}
           {(count !== null || between) && (
             <div className="pointer-events-none absolute top-4 left-4 z-10 lg:top-5 lg:left-5" aria-hidden>
-              <div className="flex items-center gap-2.5 rounded-full bg-ink/60 py-1.5 pr-4 pl-1.5 text-paper backdrop-blur-sm">
+              {/* The 44px circle sits 6px from the pill's round end on every side (concentric). */}
+              <div className="flex items-center gap-3 rounded-full bg-ink/60 py-1.5 pr-5 pl-1.5 text-paper backdrop-blur-sm">
                 {count !== null ? (
                   <motion.span
                     key={count}
-                    className="grid size-11 place-items-center rounded-full bg-paper/15 text-3xl leading-none font-extrabold tabular-nums"
+                    className="grid size-11 shrink-0 place-items-center rounded-full bg-paper/15 text-3xl leading-none font-extrabold tabular-nums"
                     initial={reduceMotion ? false : { opacity: 0, y: -6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
@@ -478,7 +540,21 @@ export default function ShootScreen() {
                     {count}
                   </motion.span>
                 ) : (
-                  <img src={asset('/brand/face.webp')} alt="" width={44} height={35} draggable={false} className="h-9 w-auto select-none" />
+                  <span className="relative size-11 shrink-0 rounded-full bg-paper/15">
+                    {/* The art is 130% of the circle wide and sits on its bottom: head and paws rise above it. */}
+                    <motion.img
+                      key={pose}
+                      src={pose}
+                      alt=""
+                      width={208}
+                      height={200}
+                      draggable={false}
+                      className="absolute bottom-0 -left-[15%] h-auto w-[130%] max-w-none origin-bottom select-none"
+                      initial={reduceMotion ? false : { opacity: 0, y: 6, scale: 0.9 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                  </span>
                 )}
                 <span className="flex flex-col leading-tight">
                   <span className="text-base font-bold">{count !== null ? '찍을게요' : '포즈 바꿔요!'}</span>
@@ -562,8 +638,8 @@ export default function ShootScreen() {
             selectedCell={selectedCell}
             onSelectCell={setSelectedCell}
             onRetake={retakeCell}
-            maxWidth={Math.max(0, Math.min(300, panel.w - 32))}
-            maxHeight={Math.max(0, Math.min(430, panel.h - 32))}
+            maxWidth={Math.max(0, panel.w - 32)}
+            maxHeight={Math.max(0, panel.h - 48)}
           />
           </div>
         </div>
@@ -571,8 +647,9 @@ export default function ShootScreen() {
       </aside>
       </div>
 
-      {/* Bottom action bar: same place on every screen; pinned to the bottom edge on small screens. */}
-      <div className="sticky bottom-0 z-30 -mx-4 flex shrink-0 items-center justify-between gap-3 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      {/* Bottom action bar: same place on every screen; pinned to the bottom edge on small screens.
+          Phones: 뒤로 and the timer on one row, the shutter full width under them. */}
+      <div className="sticky bottom-0 z-30 -mx-4 flex shrink-0 flex-wrap items-center justify-between gap-3 gap-y-2 bg-background/95 lg:flex-nowrap px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <Button variant="ghost" size="action" onClick={onBack}>
           <ArrowLeft />
           뒤로
@@ -583,7 +660,7 @@ export default function ShootScreen() {
               <ArrowRight />
             </Button>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-lg:contents">
             <div className="flex items-center gap-1.5 text-ink-2" onPointerUp={blurAfterPointer}>
               <Timer className="size-4 shrink-0" aria-hidden />
               <ToggleGroup
@@ -611,6 +688,7 @@ export default function ShootScreen() {
               size="action"
               disabled={!canShoot}
               onClick={() => runSession()}
+              className="max-lg:order-last max-lg:w-full"
             >
               {shooting ? <LoaderCircle className="animate-spin" /> : <Camera />}
               {shooting ? '찍는 중' : '촬영 시작'}
