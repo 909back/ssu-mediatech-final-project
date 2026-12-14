@@ -587,7 +587,7 @@ export default function ShootScreen() {
           >
             {faceFilter !== 'none' && !shooting && (
               <p className="rounded-full bg-card/90 px-3 py-1 text-sm font-medium text-ink shadow-(--shadow-card)">
-                얼굴 필터는 한 사람에게만 씌워져요
+                얼굴 필터는 4명까지 씌워져요
               </p>
             )}
             <ToggleGroup
