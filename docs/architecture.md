@@ -55,7 +55,7 @@ Exported types: `Screen`, `CameraStatus`, `LayoutId`, `FaceFilter`, `ThemeId`, `
   layoutId: '1x4',            // '1x4'|'2x3'|'2x4'
   eightShotMode: false,       // 2x4 only
   shots: [null, null, null, null], // (Shot|null)[], length = shotCount(layout, eightShotMode)
-  faceFilter: 'none',         // 'none'|'dog'|'glasses'|'sunglasses'|'blush'|'sheep'|'squirrel'
+  faceFilter: 'none',         // 'none'|'dog'|'glasses'|'sunglasses'|'blush'|'sheep'|'squirrel' ('glasses' now draws the 비즈 gems; the id is kept)
   gestureEnabled: true,
   decor: {
     theme: 'basic',           // 'basic'|'forest'|'campus'|'retro'

@@ -2,7 +2,7 @@
  * Floating bars under the decorate preview: the most used controls of the open tool,
  * right next to the photo. The side panel keeps the full set; both edit the same state.
  */
-import { CalendarDays, Eraser, PenLine, Undo2 } from 'lucide-react'
+import { CalendarDays, Eraser, PenLine, Redo2, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -11,19 +11,23 @@ import { cn } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
 import type { PenTool } from './PenLayer'
 
-const bar = 'flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-card p-1 shadow-(--shadow-card)'
+const bar = 'flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-card px-5 py-1 shadow-(--shadow-card)'
 const divider = <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-rule-2" />
 
 export function PenQuickBar({
   tool,
   onTool,
   canUndo,
+  canRedo,
   onUndo,
+  onRedo,
 }: {
   tool: PenTool
   onTool: (patch: Partial<PenTool>) => void
   canUndo: boolean
+  canRedo: boolean
   onUndo: () => void
+  onRedo: () => void
 }) {
   const isPen = tool.mode === 'pen'
   return (
@@ -72,9 +76,11 @@ export function PenQuickBar({
         )
       })}
       {divider}
-      <Button variant="ghost" size="sm" disabled={!canUndo} onClick={onUndo}>
+      <Button variant="ghost" size="icon-sm" aria-label="되돌리기" title="되돌리기" disabled={!canUndo} onClick={onUndo}>
         <Undo2 />
-        되돌리기
+      </Button>
+      <Button variant="ghost" size="icon-sm" aria-label="다시 하기" title="다시 하기" disabled={!canRedo} onClick={onRedo}>
+        <Redo2 />
       </Button>
     </div>
   )
@@ -83,7 +89,7 @@ export function PenQuickBar({
 export function TextQuickBar({ dateOn, text }: { dateOn: boolean; text: string }) {
   const updateDecor = useApp((s) => s.updateDecor)
   return (
-    <div className={cn(bar, 'pl-3')} role="toolbar" aria-label="글자 빠른 도구">
+    <div className={bar} role="toolbar" aria-label="글자 빠른 도구">
       <label className="flex shrink-0 items-center gap-2 text-sm text-ink-2">
         <CalendarDays aria-hidden className="size-4" />
         날짜
