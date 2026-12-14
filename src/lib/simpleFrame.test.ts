@@ -26,7 +26,7 @@ describe('simpleGeometry', () => {
     expect(simpleGeometry(L, eight).cells.map((c) => c.shotIndex)).toEqual(cellRects(L, eight).map((c) => c.shotIndex))
   })
 
-  it.each(CASES)('%s eight=%s: everything inside the canvas, nothing overlaps a cell', (id, eight) => {
+  it.each(CASES)('%s eight=%s: everything inside the canvas, the pose only rises into its last cell', (id, eight) => {
     const L = getLayout(id)
     const g = simpleGeometry(L, eight, 0.8)
     const inside = (r: Rect) => r.x >= 0 && r.y >= 0 && r.x + r.w <= L.width && r.y + r.h <= L.height
@@ -34,9 +34,22 @@ describe('simpleGeometry', () => {
     expect(g.footerText).toHaveLength(g.strips.length)
     for (const r of [...g.cells, ...g.poses, ...g.footerText]) expect(inside(r)).toBe(true)
     g.cells.forEach((a, i) => g.cells.slice(i + 1).forEach((b) => expect(intersects(a, b)).toBe(false)))
-    for (const r of [...g.poses, ...g.footerText]) for (const c of g.cells) expect(intersects(r, c)).toBe(false)
+    for (const r of g.footerText) for (const c of g.cells) expect(intersects(r, c)).toBe(false)
     g.poses.forEach((p, i) => {
-      expect(p.y).toBeGreaterThanOrEqual(g.cellsBottom + 16)
+      const st = g.strips[i]
+      const stripCells = g.cells.filter((c) => c.x >= st.x && c.x < st.x + st.w)
+      // the last cell of the strip: bottom row, rightmost column
+      const last = stripCells.reduce((a, c) => (c.y > a.y || (c.y === a.y && c.x > a.x) ? c : a))
+      // pose stays inside its own strip, its right edge at or a little past the cell column
+      expect(p.x + p.w).toBeGreaterThanOrEqual(last.x + last.w)
+      expect(p.x + p.w).toBeLessThanOrEqual(st.x + st.w - 16)
+      // it rises over the last cell, within that cell's bottom-right quarter
+      expect(p.y).toBeLessThan(last.y + last.h)
+      expect(p.y).toBeGreaterThanOrEqual(last.y + last.h / 2)
+      expect(p.x).toBeGreaterThanOrEqual(last.x + last.w / 2)
+      for (const c of g.cells) if (c !== last) expect(intersects(p, c)).toBe(false)
+      // footer copy sits to the left of the pose, never under it
+      for (const t of g.footerText) expect(intersects(p, t)).toBe(false)
       expect(g.footerText[i].x + g.footerText[i].w).toBeLessThanOrEqual(p.x)
     })
   })
@@ -83,17 +96,29 @@ describe('mid-tone backgrounds pick the ink with more contrast', () => {
 })
 
 describe('fitFooterText', () => {
-  const measure = (s: string, _f: 'serif' | 'sans', size: number) => [...s].length * size * 0.6
-  it('empty text gives the default two lines', () =>
-    expect(fitFooterText('  ', 300, measure)).toEqual({ lines: ['remember us', 'just like this'], font: 'serif', size: 27 }))
+  const measure = (s: string, size: number) => [...s].length * size * 0.6
+  // Gowun Batang-like advances: a Hangul syllable is about 1em, a space about 0.3em
+  const measureKo = (s: string, size: number) => [...s].reduce((w, ch) => w + (/\s/.test(ch) ? 0.3 : /[가-힣]/.test(ch) ? 1 : 0.6), 0) * size
+  it('empty text gives the default line, one line at 24', () =>
+    expect(fitFooterText('  ', 300, measure)).toEqual({ lines: ['오늘의 우리를 남겨요'], size: 24 }))
+  it.each(CASES)('%s eight=%s: the default line fits on one line, at 22 or more', (id, eight) => {
+    const g = simpleGeometry(getLayout(id), eight, 0.81)
+    g.footerText.forEach((box, i) => {
+      const s = g.strips[i].scale
+      const r = fitFooterText('', box.w, measureKo, s)
+      expect(r.lines).toEqual(['오늘의 우리를 남겨요'])
+      expect(r.size).toBeGreaterThanOrEqual(22 * s)
+      expect(measureKo(r.lines[0], r.size)).toBeLessThanOrEqual(box.w)
+    })
+  })
   it('short text stays one line at full size', () =>
-    expect(fitFooterText('우리 첫 네컷', 300, measure)).toMatchObject({ lines: ['우리 첫 네컷'], size: 27 }))
+    expect(fitFooterText('우리 첫 네컷', 300, measure)).toMatchObject({ lines: ['우리 첫 네컷'], size: 24 }))
   it('long text shrinks, then wraps, then ellipsizes, never wider than maxW', () => {
     for (const t of ['숭실대 미디어앤테크 기말 프로젝트 촬영', 'AAAAAAAAAAAAAAAAAAAA', '🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️🐿️']) {
       const r = fitFooterText(t, 200, measure)
       expect(r.size).toBeGreaterThanOrEqual(16)
       expect(r.lines.length).toBeLessThanOrEqual(2)
-      for (const l of r.lines) expect(measure(l, 'sans', r.size)).toBeLessThanOrEqual(200)
+      for (const l of r.lines) expect(measure(l, r.size)).toBeLessThanOrEqual(200)
     }
   })
   it('text too long for two lines ends with an ellipsis', () => {
