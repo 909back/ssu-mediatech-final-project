@@ -6,6 +6,7 @@ import { LAYOUTS, cellRects, shotCount, type Layout, type LayoutId } from '@/lib
 import { cn, asset } from '@/lib/utils'
 import { useApp } from '@/store/useApp'
 import { useBrowserBack } from '@/hooks/useLeaveGuard'
+import { preloadStage } from '@/lib/preload'
 import { framePreviewUrl, useFramePreviewUrl, type FrameLook } from './framePreviewImage'
 
 const SAMPLES = [
@@ -108,6 +109,12 @@ export default function FrameScreen() {
 
   const current = OPTIONS.find((o) => o.key === selected) ?? OPTIONS[0]
   const currentLayout = LAYOUTS[current.layoutId]
+  // Decorate shows every theme for the chosen layout and the stickers; fetch them now, the rest after.
+  useEffect(() => {
+    const ctx = { layoutId: current.layoutId, theme, frameColor }
+    preloadStage('frame', ctx)
+    preloadStage('idle', ctx)
+  }, [current.layoutId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const confirm = () => {
     const nextEight = current.layoutId === '2x4' && current.eight
