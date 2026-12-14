@@ -9,20 +9,57 @@
  * Runs on WebGPU (fp16 weights, ~88 MB) when the GPU supports shader-f16, otherwise
  * on wasm (q8 weights, ~44 MB). If WebGPU fails to load or to run, it switches to wasm.
  *
- * Network: model files come from huggingface.co (briaai/RMBG-1.4); transformers.js
- * loads the ONNX Runtime .mjs/.wasm from cdn.jsdelivr.net (see vite.config.ts).
+ * Network: the weights are served from our own origin (public/models, see WEIGHTS);
+ * transformers.js loads the ONNX Runtime .mjs/.wasm from cdn.jsdelivr.net (see vite.config.ts).
  * Model license: bria-rmbg-1.4, non-commercial use only
  * (https://huggingface.co/briaai/RMBG-1.4). Commercial use needs a deal with BRIA.
  */
 import { AutoModel, AutoProcessor, RawImage, env } from '@huggingface/transformers'
 
-// Hugging Face answers 404 with no CORS header when the Referer is a
-// *.workers.dev address, so the browser reports a CORS error and the model
-// never loads on our Cloudflare deploy. Send model requests without a Referer.
-const baseFetch = env.fetch
-env.fetch = (input: string | URL, init?: RequestInit) => baseFetch(input, { ...init, referrerPolicy: 'no-referrer' })
-
 const MODEL = 'briaai/RMBG-1.4'
+
+// The onnx files from huggingface.co/briaai/RMBG-1.4, cut into parts under Cloudflare's
+// 25 MiB asset limit: split -b 24m -d -a 1 model_fp16.onnx public/models/model_fp16.onnx.
+// `size` is the whole file in bytes (the download progress total).
+const WEIGHTS: Record<string, { parts: number; size: number }> = {
+  'model_fp16.onnx': { parts: 4, size: 88217533 },
+  'model_quantized.onnx': { parts: 2, size: 44403226 },
+}
+
+// transformers.js asks huggingface.co for the model files; answer from public/models instead,
+// the weights as our parts joined into one body.
+env.fetch = async (input, init) => {
+  const url = String(input instanceof Request ? input.url : input)
+  if (!url.startsWith(env.remoteHost)) return fetch(input, init) // ONNX Runtime files (jsDelivr)
+  const name = url.split('/').pop() ?? ''
+  const weights = WEIGHTS[name]
+  if (!weights) return fetch(`${import.meta.env.BASE_URL}models/${name}`) // config.json, preprocessor_config.json
+  let part = 0
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
+  const body = new ReadableStream<Uint8Array>({
+    // Lazy (with highWaterMark 0), so the size probe (which cancels the body) downloads nothing.
+    async pull(controller) {
+      for (;;) {
+        if (!reader) {
+          if (part === weights.parts) return controller.close()
+          const res = await fetch(`${import.meta.env.BASE_URL}models/${name}.${part++}`)
+          // A missing part comes back as index.html (single-page fallback), not as a 404.
+          if (!res.ok || !res.body || res.headers.get('content-type')?.includes('text/html')) {
+            throw new Error(`model part ${name}.${part - 1} failed (${res.status})`)
+          }
+          reader = res.body.getReader()
+        }
+        const { done, value } = await reader.read()
+        if (!done) return controller.enqueue(value)
+        reader = null
+      }
+    },
+    cancel: () => reader?.cancel(),
+  }, { highWaterMark: 0 })
+  return new Response(body, {
+    headers: { 'content-length': String(weights.size), 'content-type': 'application/octet-stream' },
+  })
+}
 
 type InMessage = { type: 'load' } | { type: 'segment'; id: number; width: number; height: number; buffer: ArrayBuffer }
 

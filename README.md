@@ -50,7 +50,7 @@ npm run preview  # 빌드 결과 미리 보기
 
 스티커 배경 지우기 모델도 처음 이미지를 올릴 때 한 번 인터넷에서 받고, 이후에는 브라우저 캐시를 씁니다. 사진은 밖으로 보내지 않고 브라우저 안에서만 처리합니다.
 
-- 모델 가중치: `huggingface.co`의 [briaai/RMBG-1.4](https://huggingface.co/briaai/RMBG-1.4) (WebGPU fp16 약 88MB, 그 외 wasm q8 약 44MB)
+- 모델 가중치: 앱과 같은 주소의 `public/models` ([briaai/RMBG-1.4](https://huggingface.co/briaai/RMBG-1.4)의 WebGPU fp16 약 88MB, 그 외 wasm q8 약 44MB. 파일당 25MiB 제한 때문에 24MiB 조각으로 나눠 두고 워커가 이어 붙입니다)
 - ONNX Runtime 실행 파일(`.mjs`, `.wasm`): `cdn.jsdelivr.net`의 `onnxruntime-web` (transformers.js 기본값. 파일당 25MiB 제한 때문에 앱에 넣지 않습니다)
 
 ## 배포
