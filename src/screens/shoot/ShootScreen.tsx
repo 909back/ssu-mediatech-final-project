@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCamera } from '@/hooks/useCamera'
-import { preloadFaceFilters, type FaceFilterId } from '@/lib/face'
+import { preloadFaceFilters, type FaceFilterId, type Keypoint } from '@/lib/face'
 import { createHoldTracker, createSteadyTracker, isNearHand, isOpenPalm, type HandPrediction } from '@/lib/gesture'
 import { cellAspect, cellRects } from '@/lib/layouts'
 import { asset } from '@/lib/utils'
@@ -398,8 +398,10 @@ export default function ShootScreen() {
     [hold, steady, resetHold, startCooldown, runSession, videoEl],
   )
 
-  const onFace = useCallback((face: { keypoints: FaceSample['keypoints'] } | null) => {
-    faceRef.current = face ? { keypoints: face.keypoints, at: performance.now() } : null
+  const onFace = useCallback((faces: { keypoints: Keypoint[] }[]) => {
+    faceRef.current = faces.length
+      ? { faces: faces.map((f) => f.keypoints), at: performance.now() }
+      : null
   }, [])
 
   const onModelError = useCallback(

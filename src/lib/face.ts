@@ -10,6 +10,8 @@
  *                      the preview canvas, the filter is baked into the captured photo and clip.
  *
  * lerpAnchors() smooths the points between detections so filters do not jitter.
+ * Up to MAX_FACES people are tracked: smoothFaces() matches each new face to
+ * the nearest face of the previous frame, so smoothing never jumps between people.
  */
 import type p5 from 'p5'
 import { loadMl5 } from '@/lib/ml5'
@@ -76,6 +78,13 @@ const IDX = {
 
 /* ------------------------------------------------------------- loading -- */
 
+/**
+ * Most faces detected per frame. A booth shot is usually 2 to 4 people.
+ * faceMesh runs its landmark model once per face, so detection cost grows
+ * roughly linearly with the number of faces actually in view.
+ */
+export const MAX_FACES = 4
+
 let faceMeshPromise: Promise<Ml5Detector<FacePrediction>> | null = null
 
 /**
@@ -91,7 +100,7 @@ export function loadFaceMesh(): Promise<Ml5Detector<FacePrediction>> {
             const holder: { model?: Ml5Detector<FacePrediction> } = {}
             try {
               holder.model = ml5.faceMesh(
-                { maxFaces: 1, refineLandmarks: false, flipped: false },
+                { maxFaces: MAX_FACES, refineLandmarks: false, flipped: false },
                 () => resolve(holder.model!),
               )
             } catch (err) {
@@ -171,6 +180,47 @@ export function lerpAnchors(
     size: lerp(current.size, target.size, t),
     angle: lerp(current.angle, target.angle, t),
   }
+}
+
+/** Middle of the face, used to match faces between frames. */
+export const faceCenter = (a: FaceAnchors): Point => mid(a.forehead, a.chin)
+
+/**
+ * Pair each new face with a face from the previous frame, nearest centers
+ * first. Returns, for each index of `next`, the index in `prev` or null when
+ * it is a new face. A pair farther apart than the new face's width is not a
+ * match (someone left and someone else came in).
+ */
+export function matchFaces(prev: FaceAnchors[], next: FaceAnchors[]): (number | null)[] {
+  const pairs: { i: number; j: number; d: number }[] = []
+  next.forEach((n, j) => {
+    const c = faceCenter(n)
+    prev.forEach((o, i) => {
+      const d = dist(faceCenter(o), c)
+      if (d <= n.size) pairs.push({ i, j, d })
+    })
+  })
+  pairs.sort((a, b) => a.d - b.d)
+  const out: (number | null)[] = next.map(() => null)
+  const used = new Set<number>()
+  for (const { i, j } of pairs) {
+    if (out[j] !== null || used.has(i)) continue
+    out[j] = i
+    used.add(i)
+  }
+  return out
+}
+
+/**
+ * Smooth every face toward its new position. Faces that left are dropped,
+ * new faces start where they were detected. Order follows `next`.
+ */
+export function smoothFaces(prev: FaceAnchors[], next: FaceAnchors[], t = 0.35): FaceAnchors[] {
+  const match = matchFaces(prev, next)
+  return next.map((n, j) => {
+    const i = match[j]
+    return lerpAnchors(i === null ? null : prev[i], n, t)
+  })
 }
 
 /* ------------------------------------------------------------- drawing -- */
