@@ -34,6 +34,7 @@ flowchart LR
 
 ### 1. Start (`start`)
 - Dotori 4Cut logo + character, one large primary button "촬영 시작".
+- Next to the character, example results take turns every 3.5s: 숲 초록 네컷, 크림 네컷, 여섯 컷. Each new strip drops in from above while the old one fades out. It holds while the pointer is on it or the tab is hidden, and does not change under reduced motion. The strips are rendered from the real frame code by `scripts/render-home-strips.sh`.
 - One-line privacy notice: photos never leave this browser.
 - Clicking the button triggers `getUserMedia`. While ml5 models load, show a loading state on the button, not a blocking screen.
 - Errors (required by PRD): camera denied, no camera found, model load failed. Each shows a fix hint and a retry button.

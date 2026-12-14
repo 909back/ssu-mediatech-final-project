@@ -1,0 +1,32 @@
+<!doctype html>
+<!--
+  Renders the three home banner strips with the real compose code.
+  Opened by scripts/render-home-strips.sh through the Vite dev server;
+  each <pre> gets a WebP data URL.
+-->
+<meta charset="utf-8" />
+<pre id="moss"></pre>
+<pre id="cream"></pre>
+<pre id="six"></pre>
+<script type="module">
+  import { composeLayout } from '/src/lib/compose.ts'
+  import { getLayout } from '/src/lib/layouts.ts'
+
+  const photos = ['wink', 'cheeks', 'vsign', 'hug'].map((n) => `/brand/sample-${n}.webp`)
+  const strips = [
+    { id: 'moss', layout: '1x4', frameColor: '#3e5442' },
+    { id: 'cream', layout: '1x4', frameColor: '#f6efe4' },
+    { id: 'six', layout: '2x3', frameColor: '#cfdbe2' },
+  ]
+  for (const s of strips) {
+    const layout = getLayout(s.layout)
+    const shots = Array.from({ length: layout.shots }, (_, i) => ({ image: photos[i % photos.length], clip: [] }))
+    const decor = {
+      theme: 'basic', frameColor: s.frameColor, bgImage: null, colorFilter: 'none',
+      dateOn: false, text: '', stickers: [], pen: [],
+    }
+    const canvas = await composeLayout(shots, layout, decor, { scale: 0.6 })
+    document.getElementById(s.id).textContent = canvas.toDataURL('image/webp', 0.85)
+  }
+  document.body.dataset.done = '1'
+</script>

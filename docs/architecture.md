@@ -99,6 +99,6 @@ Selectors: `selectLayout`, `selectShotCount`, `selectAllShotsTaken`, `selectNext
 - Animation: transform and opacity only. Every animation checks `prefersReducedMotion()` (JS) or is covered by the global reduced-motion CSS rule.
 - Every interactive element has a visible focus style. shadcn components already do; a global `:focus-visible` outline covers plain elements. Do not remove outlines.
 - Target viewport 1280x800 in Chrome. No page scroll; the camera or photo is the hero of every screen.
-- Brand assets: `public/brand/` = `logo-horizontal.svg`, `wordmark.svg`, `character.webp`, `face.webp` (transparent), `sample-hug.webp`, `sample-vsign.webp`, `sample-cheeks.webp`, `sample-wink.webp`, `sample-strip.webp`, `stickers/*.webp`, `guide/gesture-palm.webp`, `guide/state-*.png`. Reference them as `/brand/<name>`.
+- Brand assets: `public/brand/` = `logo-horizontal.svg`, `wordmark.svg`, `character.webp`, `face.webp` (transparent), `sample-hug.webp`, `sample-vsign.webp`, `sample-cheeks.webp`, `sample-wink.webp`, `sample-strip.webp`, `home-strip-{moss,cream,six}.webp` (home examples, made by `scripts/render-home-strips.sh`), `stickers/*.webp`, `guide/gesture-palm.webp`, `guide/state-*.png`. Reference them as `/brand/<name>`.
 - TypeScript strict: no `any` except `window.ml5`; no `@ts-ignore`. Prefer the exported store/layout types over re-declaring shapes.
 - Run `npm run build` (type check + bundle) before reporting. Do not start a dev server.
