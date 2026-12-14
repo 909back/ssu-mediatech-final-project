@@ -12,6 +12,8 @@ const PREVIEW_HEIGHT = 1200
 const cache = new Map<string, Promise<string>>()
 /** Finished URLs, readable synchronously so a remounted preview shows without a blank frame. */
 const ready = new Map<string, string>()
+/** The look the cache holds. Only one look is on screen at a time, so a new look drops the old URLs. */
+let cachedLook: string | null = null
 
 const keyOf = (layout: Layout, eightShotMode: boolean, look: FrameLook) =>
   JSON.stringify([layout.id, eightShotMode, look])
@@ -27,6 +29,13 @@ export function framePreviewUrl(
   look: FrameLook,
   samples: readonly string[],
 ): Promise<string> {
+  const lookKey = JSON.stringify(look)
+  if (lookKey !== cachedLook) {
+    for (const url of ready.values()) URL.revokeObjectURL(url)
+    ready.clear()
+    cache.clear()
+    cachedLook = lookKey
+  }
   const key = keyOf(layout, eightShotMode, look)
   let hit = cache.get(key)
   if (!hit) {
@@ -38,12 +47,17 @@ export function framePreviewUrl(
       .then((canvas) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9)))
       .then((blob) => {
         if (!blob) throw new Error('frame preview: toBlob failed')
+        // The look changed while this rendered: nobody shows it, so do not make a URL that would leak.
+        if (cachedLook !== lookKey) throw new Error('frame preview: look changed')
         const url = URL.createObjectURL(blob)
         ready.set(key, url)
         return url
       })
-    hit.catch(() => cache.delete(key))
-    cache.set(key, hit)
+    const pending = hit
+    pending.catch(() => {
+      if (cache.get(key) === pending) cache.delete(key)
+    })
+    cache.set(key, pending)
   }
   return hit
 }
