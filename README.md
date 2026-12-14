@@ -53,6 +53,10 @@ npm run preview  # 빌드 결과 미리 보기
 - 모델 가중치: `huggingface.co`의 [briaai/RMBG-1.4](https://huggingface.co/briaai/RMBG-1.4) (WebGPU fp16 약 88MB, 그 외 wasm q8 약 44MB)
 - ONNX Runtime 실행 파일(`.mjs`, `.wasm`): `cdn.jsdelivr.net`의 `onnxruntime-web` (transformers.js 기본값. 파일당 25MiB 제한 때문에 앱에 넣지 않습니다)
 
+## 배포
+
+Cloudflare Workers Builds가 배포합니다. `main`에 머지되면 `npm run build` 결과(`dist/`)를 `wrangler.jsonc` 설정대로 정적 파일로 올립니다. 풀 리퀘스트마다 미리 보기 주소가 봇 댓글로 달립니다. 파일 하나가 25MiB를 넘으면 배포가 실패합니다.
+
 ## 기술 스택
 
 - Vite, React 19, TypeScript
