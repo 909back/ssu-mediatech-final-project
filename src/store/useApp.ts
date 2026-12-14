@@ -114,6 +114,8 @@ export interface AppActions {
   /** Clear one shot so Shoot can retake it. */
   retake: (index: number) => void
   clearShots: () => void
+  /** Drop what was added on top of the photos (stickers, pen, text, uploaded background, color filter); keeps theme, frameColor and dateOn from frame select. */
+  clearDecorations: () => void
   setFaceFilter: (filter: FaceFilter) => void
   setGestureEnabled: (on: boolean) => void
   setCountdownSec: (sec: CountdownSec) => void
@@ -223,6 +225,10 @@ export const useApp = create<AppStore>()((set, get) => ({
       return { shots }
     }),
   clearShots: () => set((s) => ({ shots: emptyShots(s.layoutId, s.eightShotMode) })),
+  clearDecorations: () =>
+    set((s) => ({
+      decor: { ...s.decor, bgImage: null, colorFilter: 'none', text: '', stickers: [], pen: [] },
+    })),
   setFaceFilter: (faceFilter) => set({ faceFilter }),
   setGestureEnabled: (gestureEnabled) => set({ gestureEnabled }),
   setCountdownSec: (countdownSec) => set({ countdownSec }),
@@ -257,4 +263,11 @@ export const useApp = create<AppStore>()((set, get) => ({
 export const selectLayout = (s: AppState): Layout => getLayout(s.layoutId)
 export const selectShotCount = (s: AppState): number => s.shots.length
 export const selectAllShotsTaken = (s: AppState): boolean => s.shots.every(Boolean)
+/** True once anything from a previous run is left: a shot, a sticker, a pen stroke, text or an uploaded background. */
+export const selectHasSession = (s: AppState): boolean =>
+  s.shots.some(Boolean) ||
+  s.decor.stickers.length > 0 ||
+  (s.decor.pen?.length ?? 0) > 0 ||
+  s.decor.text !== '' ||
+  s.decor.bgImage !== null
 export const selectNextEmptyIndex = (s: AppState): number => s.shots.findIndex((x) => x === null)
