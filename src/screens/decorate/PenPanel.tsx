@@ -60,7 +60,7 @@ export default function PenPanel({ tool, onTool, canUndo, canRedo, canClear, onU
               aria-pressed={isPen && tool.color === c.value}
               onClick={() => onTool({ color: c.value, mode: 'pen' })}
               className={cn(
-                'size-10 rounded-full border border-rule-2 transition-transform hover:scale-105',
+                'size-11 rounded-full border border-rule-2 transition-transform hover:scale-105 lg:size-10',
                 isPen && tool.color === c.value && selectedRing,
               )}
               style={{ backgroundColor: c.value }}
