@@ -3,7 +3,7 @@
  *
  * Every frame it:
  *   1. draws the camera, mirrored and center-cropped to the cell's aspect ratio
- *   2. draws the face filter on top (so it ends up in the photo)
+ *   2. draws the face filter on every face (so it ends up in the photo and clip)
  *   3. hands the finished frame to the ClipBuffer (motion clip for GIF/WebM)
  *
  * Detection itself runs outside the sketch (useDetection), which writes the
@@ -14,7 +14,7 @@ import type { RefObject } from 'react'
 import {
   drawFaceFilter,
   faceAnchors,
-  lerpAnchors,
+  smoothFaces,
   type FaceAnchors,
   type FaceFilterId,
   type Keypoint,
@@ -24,7 +24,8 @@ import type { ClipBuffer } from './capture'
 
 /** Latest faceMesh result, written by the detection loop. */
 export interface FaceSample {
-  keypoints: Keypoint[]
+  /** Landmarks of each face in view. */
+  faces: Keypoint[][]
   at: number // performance.now() of the detection
 }
 
@@ -52,7 +53,7 @@ export function sketchCanvas(p: p5): HTMLCanvasElement {
 
 export const previewSketch: Sketch<PreviewProps> = (p, propsRef) => {
   const props = () => propsRef.current
-  let smooth: FaceAnchors | null = null
+  let smooth: FaceAnchors[] = []
 
   p.setup = () => {
     const { width, height } = props()
@@ -96,16 +97,15 @@ export const previewSketch: Sketch<PreviewProps> = (p, propsRef) => {
     const sample = faceRef.current
     const fresh = sample && performance.now() - sample.at < FACE_TIMEOUT_MS
     if (filter !== 'none' && fresh) {
-      const target = faceAnchors(sample.keypoints, (k) => ({
-        x: W - (ox + k.x * s),
-        y: oy + k.y * s,
-      }))
-      if (target) {
-        smooth = lerpAnchors(smooth, target, 0.4)
-        drawFaceFilter(p, filter, smooth)
-      }
+      const map = (k: Keypoint) => ({ x: W - (ox + k.x * s), y: oy + k.y * s })
+      const targets = sample.faces
+        .map((kp) => faceAnchors(kp, map))
+        .filter((a): a is FaceAnchors => a !== null)
+      smooth = smoothFaces(smooth, targets, 0.4)
+      // Smaller (farther) faces first, so a closer face's hood stays on top.
+      for (const a of [...smooth].sort((x, y) => x.size - y.size)) drawFaceFilter(p, filter, a)
     } else {
-      smooth = null
+      smooth = []
     }
 
     clip.push(sketchCanvas(p), performance.now())
