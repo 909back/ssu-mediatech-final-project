@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellAspect, cellRects, getLayout, type LayoutId, type Rect } from '@/lib/layouts'
-import { CHRISTMAS_COLORS, christmasArt, FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
+import { CHRISTMAS_COLORS, christmasArt, FRAME_COLORS, frameArtFiles, THEME_CARDS } from '@/lib/framePresets'
 import { useApp } from '@/store/useApp'
 import { makeSticker } from '@/screens/decorate/stickers'
 import { fitFooterText, frameCellRects, simpleGeometry, simpleStyle } from '@/lib/simpleFrame'
@@ -156,5 +156,24 @@ describe('frame tab presets', () => {
     const bottom = Math.max(...cells.map((c) => c.y + c.h))
     const s = makeSticker('x.png', { width: 100, height: 100 }, L, [], 'basic')
     expect(s.y).toBeCloseTo((top + bottom) / 2 + -2 * L.width * 0.06, 5)
+  })
+})
+
+describe('frameArtFiles', () => {
+  const ids: LayoutId[] = ['1x4', '2x3', '2x4']
+  it.each(['forest', 'campus', 'autumn'])('%s: shared bg per canvas size, ornaments per layout', (theme) =>
+    expect(ids.map((id) => frameArtFiles(getLayout(id), theme, '#ffffff'))).toEqual([
+      { src: `/frames/${theme}-600x1800.webp`, overlay: `/frames/${theme}-1x4-ornaments.webp` },
+      { src: `/frames/${theme}-1200x1800.webp`, overlay: `/frames/${theme}-2x3-ornaments.webp` },
+      { src: `/frames/${theme}-1200x1800.webp`, overlay: `/frames/${theme}-2x4-ornaments.webp` },
+    ]))
+  it('christmas picks the art by frame color', () =>
+    expect(frameArtFiles(getLayout('2x3'), 'christmas', '#B3262E')).toEqual({
+      src: '/frames/christmas-red-2x3-bg.webp',
+      overlay: '/frames/christmas-red-2x3-ornaments.webp',
+    }))
+  it('retro has one flat image and basic has none', () => {
+    expect(frameArtFiles(getLayout('1x4'), 'retro', '#ffffff')).toEqual({ src: '/frames/retro-600x1800.webp' })
+    expect(frameArtFiles(getLayout('1x4'), 'basic', '#ffffff')).toBeNull()
   })
 })
