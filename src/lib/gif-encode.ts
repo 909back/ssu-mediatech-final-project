@@ -5,12 +5,19 @@
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
 
 export type GifEncoder = ReturnType<typeof GIFEncoder>
+type Palette = ReturnType<typeof quantize>
+
+/** The palette quantized from each encoder's first frame. */
+const palettes = new WeakMap<GifEncoder, Palette>()
 
 export function createEncoder(): GifEncoder {
   return GIFEncoder()
 }
 
-/** Quantize one RGBA frame to its own 256-color palette and append it. */
+/**
+ * Append one RGBA frame. The first frame's 256-color palette becomes the GIF's
+ * global color table; later frames map onto it and carry no local table.
+ */
 export function encodeFrame(
   encoder: GifEncoder,
   rgba: Uint8ClampedArray,
@@ -18,7 +25,12 @@ export function encodeFrame(
   height: number,
   delay: number,
 ): void {
-  const palette = quantize(rgba, 256, { format: 'rgb565' })
+  let palette = palettes.get(encoder)
+  const first = !palette
+  if (!palette) {
+    palette = quantize(rgba, 256, { format: 'rgb565' })
+    palettes.set(encoder, palette)
+  }
   const index = applyPalette(rgba, palette, 'rgb565')
-  encoder.writeFrame(index, width, height, { palette, delay, repeat: 0 })
+  encoder.writeFrame(index, width, height, first ? { palette, delay, repeat: 0 } : { delay })
 }

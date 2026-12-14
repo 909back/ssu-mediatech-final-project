@@ -4,7 +4,7 @@
  * Left: live mirrored preview (p5) with face filters and gesture control.
  * Right: the chosen frame, filling cell by cell, plus the main button.
  *
- * Triggers: "촬영 시작" button, Space, or a V sign held 1 s.
+ * Triggers: "촬영 시작" button, Space, or an open palm held 1 s.
  * One trigger shoots every empty cell in a row: 3-2-1, flash, capture, repeat.
  * When all cells are filled the screen is in review: click a cell to retake it.
  */
@@ -318,7 +318,8 @@ export default function ShootScreen() {
       setShotNo(null)
       setBetween(false)
       resetHold()
-      startCooldown()
+      // Cancelled means the screen was left: no cooldown for a view that is gone.
+      if (!token.cancelled) startCooldown()
     }
   }, [cell.w, cell.h, clip, flash, resetHold, startCooldown])
 
