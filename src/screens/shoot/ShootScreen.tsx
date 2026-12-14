@@ -444,6 +444,7 @@ export default function ShootScreen() {
   const leave = () => {
     if (session.current) session.current.cancelled = true
     useApp.getState().clearShots()
+    useApp.getState().clearDecorations()
     goTo('frame')
   }
   const onBack = () => (anyTaken || shooting ? setConfirmBack(true) : leave())

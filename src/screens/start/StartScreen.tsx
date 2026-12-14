@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { startCamera } from '@/lib/camera'
 import { loadMl5 } from '@/lib/ml5'
 import { prefersReducedMotion } from '@/lib/motion'
-import { useApp } from '@/store/useApp'
+import { selectHasSession, useApp } from '@/store/useApp'
 import StartError, { type StartErrorKind } from './StartError'
 import { asset, cn } from '@/lib/utils'
 import { BANNERS, INTERVAL_MS, nextIndex } from './homeContent'
@@ -140,6 +140,8 @@ export default function StartScreen() {
     setLoading(false)
     setRetrying(false)
     if (!stream) return // cameraStatus in the store drives the error view
+    // A new run starts clean, even if the last one came back here without 처음부터 (frame back, browser back).
+    if (selectHasSession(useApp.getState())) useApp.getState().reset()
     goTo('frame')
   }, [busy, errorKind, goTo])
 
