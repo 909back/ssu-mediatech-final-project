@@ -98,7 +98,9 @@ const penSketch: Sketch<PenProps> = (p, propsRef) => {
     if (!active || !layer || !k || e.button !== 0) return
     canvasEl().setPointerCapture(e.pointerId)
     live = { ...tool, points: [e.offsetX / k, e.offsetY / k] }
-    drawStroke(layer, live, k)
+    // A pencil dot is drawn on release instead (the full redraw after commit),
+    // so the tapered tip of a drag never starts with a round blob.
+    if (tool.mode === 'eraser') drawStroke(layer, live, k)
   }
 
   const onMove = (e: PointerEvent) => {

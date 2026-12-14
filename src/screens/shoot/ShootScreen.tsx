@@ -19,7 +19,7 @@ import {
   Camera,
   Cloud,
   Dog,
-  Glasses,
+  Gem,
   Heart,
   LoaderCircle,
   RectangleGoggles,
@@ -40,7 +40,7 @@ import {
 } from '@/components/ui/dialog'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useCamera } from '@/hooks/useCamera'
-import type { FaceFilterId } from '@/lib/face'
+import { preloadFaceFilters, type FaceFilterId } from '@/lib/face'
 import { createHoldTracker, createSteadyTracker, isNearHand, isOpenPalm, type HandPrediction } from '@/lib/gesture'
 import { cellAspect, cellRects } from '@/lib/layouts'
 import { asset } from '@/lib/utils'
@@ -69,7 +69,7 @@ const PAUSE_AFTER_SHOT_MS = 1500
 const FILTERS: { id: FaceFilterId; label: string; Icon: typeof Dog }[] = [
   { id: 'none', label: '없음', Icon: Ban },
   { id: 'dog', label: '강아지', Icon: Dog },
-  { id: 'glasses', label: '안경', Icon: Glasses },
+  { id: 'glasses', label: '비즈', Icon: Gem },
   { id: 'sunglasses', label: '선글라스', Icon: RectangleGoggles },
   { id: 'blush', label: '볼터치', Icon: Heart },
   { id: 'sheep', label: '양', Icon: Cloud },
@@ -224,6 +224,8 @@ export default function ShootScreen() {
     cooldownTimer.current = setTimeout(() => setCooling(false), GESTURE_COOLDOWN_MS)
   }, [])
   useEffect(() => () => clearTimeout(cooldownTimer.current), [])
+  // Load the filter pictures now, so a filter shows from its first frame.
+  useEffect(() => preloadFaceFilters(), [])
 
   // --- shooting ---
   const flash = useCallback(() => {
