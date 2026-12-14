@@ -146,6 +146,8 @@ export default function ShootScreen() {
   const [handView, setHandView] = useState<HandView | null>(null)
   const [cooling, setCooling] = useState(false)
   const session = useRef<{ cancelled: boolean } | null>(null)
+  /** Set while the back dialog is open; a running session waits on it. */
+  const paused = useRef<Promise<void> | null>(null)
   const cooldownUntil = useRef(0)
   /** False after a gesture fires or a session ends, until the palm is lowered once. */
   const gestureArmed = useRef(true)
@@ -212,6 +214,18 @@ export default function ShootScreen() {
   }, [])
   useEffect(() => () => clearTimeout(cooldownTimer.current), [])
 
+  // The back dialog pauses a running session. Closing it (계속 찍기, Esc) or leaving the
+  // screen resumes the wait, and the session then checks whether it was cancelled.
+  useEffect(() => {
+    if (!confirmBack) return
+    let resume!: () => void
+    paused.current = new Promise<void>((r) => (resume = r))
+    return () => {
+      paused.current = null
+      resume()
+    }
+  }, [confirmBack])
+
   // --- shooting ---
   const flash = useCallback(() => {
     const el = flashRef.current
@@ -228,6 +242,21 @@ export default function ShootScreen() {
     setShooting(true)
     setSelectedCell(null)
     resetHold()
+    /** After each wait: sit out an open back dialog, then say whether to go on. */
+    const keepGoing = async () => {
+      if (paused.current) {
+        setCount(null)
+        await paused.current
+      }
+      if (token.cancelled) return false
+      if (useApp.getState().cameraStatus !== 'ready') {
+        toast.error('카메라 연결이 끊겨 촬영을 멈췄어요', {
+          description: '카메라를 다시 켠 뒤 이어서 찍어 주세요.',
+        })
+        return false
+      }
+      return true
+    }
     try {
       for (;;) {
         const state = useApp.getState()
@@ -239,7 +268,10 @@ export default function ShootScreen() {
           setCount(n)
           setAnnounce(String(n))
           await wait(1000)
-          if (token.cancelled) return
+          const wasPaused = paused.current !== null
+          if (!(await keepGoing())) return
+          // Start this shot's countdown over after the dialog closes.
+          if (wasPaused) n = state.countdownSec + 1
         }
         setCount(null)
         const instance = p5Ref.current
@@ -254,7 +286,7 @@ export default function ShootScreen() {
         if (!more) break
         setBetween(true)
         await wait(PAUSE_AFTER_SHOT_MS)
-        if (token.cancelled) return
+        if (!(await keepGoing())) return
       }
     } catch (err) {
       console.error('[shoot] capture failed', err)
@@ -361,7 +393,7 @@ export default function ShootScreen() {
     [setFaceFilter],
   )
 
-  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken
+  const handNeeded = cameraReady && gestureEnabled && !shooting && !cooling && !allTaken && !confirmBack
   const { faceStatus, handStatus } = useDetection({
     videoRef: videoEl,
     fpsRef,
