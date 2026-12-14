@@ -39,3 +39,30 @@ export function christmasArt(frameColor: string): ChristmasArt {
   const v = frameColor.toLowerCase()
   return CHRISTMAS_COLORS.find((c) => c.value === v)?.art ?? 'green'
 }
+
+/** Themes whose art comes in two layers per layout: -bg under the photos, -ornaments over them. */
+const DEPTH_THEMES: ReadonlySet<string> = new Set(['forest', 'campus', 'autumn'])
+/** Themes drawn from one opaque art image per canvas size. */
+const FLAT_THEMES: ReadonlySet<string> = new Set(['retro'])
+
+/**
+ * Frame art paths (before asset()) for a layout and theme, or null when the
+ * theme has no art. `overlay` is the transparent ornament layer drawn over the
+ * photos: enlarged motifs from the same art that cross the photo edges.
+ */
+export function frameArtFiles(
+  layout: { id: string; width: number; height: number },
+  theme: string,
+  frameColor: string,
+): { src: string; overlay?: string } | null {
+  const size = `${layout.width}x${layout.height}`
+  if (theme === 'christmas') {
+    const base = `/frames/christmas-${christmasArt(frameColor)}-${layout.id}`
+    return { src: `${base}-bg.webp`, overlay: `${base}-ornaments.webp` }
+  }
+  if (DEPTH_THEMES.has(theme)) {
+    return { src: `/frames/${theme}-${size}.webp`, overlay: `/frames/${theme}-${layout.id}-ornaments.webp` }
+  }
+  if (FLAT_THEMES.has(theme)) return { src: `/frames/${theme}-${size}.webp` }
+  return null
+}
