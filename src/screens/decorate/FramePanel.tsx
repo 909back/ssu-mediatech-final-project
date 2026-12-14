@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Pipette, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { FRAME_COLORS, THEMES, composeLayout, type ComposeShot } from '@/lib/compose'
+import { composeLayout, type ComposeShot } from '@/lib/compose'
+import { FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
 import { fileToDataURL, isSupportedImage } from '@/lib/cutout'
 import type { Layout } from '@/lib/layouts'
 import { cn } from '@/lib/utils'
-import { useApp, type Decor, type ThemeId } from '@/store/useApp'
+import { useApp, type Decor } from '@/store/useApp'
 import { PanelSection, UNSUPPORTED_MESSAGE } from './PanelSection'
 
 interface Props {
@@ -21,7 +22,7 @@ const selectedRing = 'ring-[3px] ring-brand-8 ring-offset-2 ring-offset-paper'
 export default function FramePanel({ shots, layout, eightShotMode, decor }: Props) {
   const updateDecor = useApp((s) => s.updateDecor)
   const fileRef = useRef<HTMLInputElement>(null)
-  const thumbs = useThemeThumbs(shots, layout, eightShotMode, decor.frameColor)
+  const thumbs = useThemeThumbs(shots, layout, eightShotMode)
   const isPreset = FRAME_COLORS.some((c) => c.value === decor.frameColor.toLowerCase())
   const colorActive = decor.theme === 'basic' && !decor.bgImage
 
@@ -79,22 +80,25 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
       </PanelSection>
 
       <PanelSection title="테마">
-        <div className="grid grid-cols-4 gap-2">
-          {THEMES.map((t) => {
-            const active = decor.theme === t.id && !decor.bgImage
+        <div className="grid grid-cols-3 gap-2">
+          {THEME_CARDS.map((t) => {
+            const active =
+              decor.theme === t.theme &&
+              !decor.bgImage &&
+              (t.frameColor === undefined || decor.frameColor.toLowerCase() === t.frameColor)
             return (
               <button
-                key={t.id}
+                key={t.key}
                 type="button"
                 aria-pressed={active}
-                onClick={() => updateDecor({ theme: t.id as ThemeId, bgImage: null })}
+                onClick={() => updateDecor({ theme: t.theme, bgImage: null, ...(t.frameColor ? { frameColor: t.frameColor } : {}) })}
                 className={cn(
                   'flex flex-col items-center gap-1.5 rounded-lg p-1.5 text-xs text-ink-2 transition-colors hover:bg-paper-3',
                   active && 'bg-brand-2 font-semibold text-brand-12 hover:bg-brand-2',
                 )}
               >
                 <span className="relative flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-paper-2">
-                  {thumbs[t.id] && <img draggable={false} src={thumbs[t.id]} alt="" className="h-full w-auto object-contain" />}
+                  {thumbs[t.key] && <img draggable={false} src={thumbs[t.key]} alt="" className="h-full w-auto object-contain" />}
                   {active && <span className="pointer-events-none absolute inset-0 rounded-md ring-[3px] ring-brand-8 ring-inset" />}
                 </span>
                 <span className="leading-tight">{t.label}</span>
@@ -134,63 +138,31 @@ export default function FramePanel({ shots, layout, eightShotMode, decor }: Prop
   )
 }
 
-/** Small renders of each theme with the user's own photos. */
-function useThemeThumbs(shots: (ComposeShot | null)[], layout: Layout, eightShotMode: boolean, frameColor: string) {
-  const [thumbs, setThumbs] = useState<Partial<Record<ThemeId, string>>>({})
-  // The color picker fires on every drag step; wait until it settles.
-  const color = useDebounced(frameColor, 150)
-
-  // Only 'basic' shows frameColor, so the other themes are not redrawn for a color change.
+/**
+ * Small renders of each theme card with the user's own photos. Every card has a
+ * fixed color (or ignores it), so a frame color change never redraws them.
+ */
+function useThemeThumbs(shots: (ComposeShot | null)[], layout: Layout, eightShotMode: boolean) {
+  const [thumbs, setThumbs] = useState<Record<string, string>>({})
   useEffect(() => {
     let alive = true
-    renderThumbs(THEMES.filter((t) => t.id !== 'basic'), shots, layout, eightShotMode, '#ffffff')
-      .then((entries) => alive && setThumbs((prev) => ({ ...prev, ...entries })))
+    const scale = 192 / layout.height
+    Promise.all(
+      THEME_CARDS.map(async (t) => {
+        const c = await composeLayout(
+          shots,
+          layout,
+          { theme: t.theme, frameColor: t.frameColor ?? '#ffffff', bgImage: null, colorFilter: 'none', dateOn: false, text: '', stickers: [] },
+          { scale, eightShotMode, stickers: false },
+        )
+        return [t.key, c.toDataURL('image/jpeg', 0.8)] as const
+      }),
+    )
+      .then((entries) => alive && setThumbs(Object.fromEntries(entries)))
       .catch((err) => console.error('[decorate] theme thumbnails failed', err))
     return () => {
       alive = false
     }
   }, [shots, layout, eightShotMode])
-
-  useEffect(() => {
-    let alive = true
-    renderThumbs(THEMES.filter((t) => t.id === 'basic'), shots, layout, eightShotMode, color)
-      .then((entries) => alive && setThumbs((prev) => ({ ...prev, ...entries })))
-      .catch((err) => console.error('[decorate] theme thumbnails failed', err))
-    return () => {
-      alive = false
-    }
-  }, [shots, layout, eightShotMode, color])
-
   return thumbs
-}
-
-async function renderThumbs(
-  themes: typeof THEMES,
-  shots: (ComposeShot | null)[],
-  layout: Layout,
-  eightShotMode: boolean,
-  frameColor: string,
-) {
-  const scale = 192 / layout.height
-  const entries = await Promise.all(
-    themes.map(async (t) => {
-      const c = await composeLayout(
-        shots,
-        layout,
-        { theme: t.id, frameColor, bgImage: null, colorFilter: 'none', dateOn: false, text: '', stickers: [] },
-        { scale, eightShotMode, stickers: false },
-      )
-      return [t.id, c.toDataURL('image/jpeg', 0.8)] as const
-    }),
-  )
-  return Object.fromEntries(entries) as Partial<Record<ThemeId, string>>
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [v, setV] = useState(value)
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms)
-    return () => clearTimeout(id)
-  }, [value, ms])
-  return v
 }

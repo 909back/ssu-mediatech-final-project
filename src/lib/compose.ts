@@ -31,14 +31,19 @@
  * many GIF frames in a row is cheap.
  *
  * Draw order: background (bgImage > theme art image > procedural theme > frameColor), photos (cover-fit),
+ * (theme 'basic' is the simple frame: simpleFrameDraw.ts draws its background and, instead of the
+ * footer, its header, vertical word, copy and pose; cells come from simpleFrame.ts),
  * color filter per photo, footer (custom text, date, wordmark), stickers by z,
  * pen doodles (decor.pen, drawn with p5 in src/lib/pen.ts).
  * Footer text and the wordmark pick black or white per element for contrast
  * with whatever is under them.
  */
-import { cellRects, type Layout } from '@/lib/layouts'
+import type { Layout } from '@/lib/layouts'
+import { frameCellRects, simpleGeometry, simpleStyle, type SimpleStyle } from '@/lib/simpleFrame'
+import { cellPath, drawSimpleBackground, drawSimpleOverlay, type SimpleDeps } from '@/lib/simpleFrameDraw'
+import { ensureSimpleFonts } from '@/lib/simpleFonts'
 import { applyColorFilter } from '@/lib/filters'
-import type { Decor, Shot, Sticker, ThemeId } from '@/store/useApp'
+import type { Decor, Shot, Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
 import { penLayerCanvas } from '@/lib/pen'
 
@@ -65,33 +70,16 @@ export interface ComposeOptions {
 
 /* ------------------------------------------------------------- presets -- */
 
-/** Frame color presets (data for the 프레임 tab). */
-export const FRAME_COLORS: { value: string; label: string }[] = [
-  { value: '#ffffff', label: '하양' },
-  { value: '#f6efe4', label: '크림' },
-  { value: '#1d1d1f', label: '검정' },
-  { value: '#7b481e', label: '도토리' },
-  { value: '#f7c6d3', label: '분홍' },
-  { value: '#bfe0f5', label: '하늘' },
-  { value: '#cdebd5', label: '민트' },
-  { value: '#d9cff2', label: '라벤더' },
-]
-
-export const THEMES: { id: ThemeId; label: string }[] = [
-  { id: 'basic', label: '기본' },
-  { id: 'forest', label: '도토리 숲' },
-  { id: 'campus', label: '숭실대 캠퍼스' },
-  { id: 'autumn', label: '가을 낙엽' },
-]
+export { FRAME_COLORS } from '@/lib/framePresets'
 
 /**
  * Illustrated frame art, one image per theme per canvas size:
  * public/frames/<theme>-<w>x<h>.webp. Art lives only in the margins and the
- * footer corners. 'basic' is a transparent overlay drawn on top of frameColor;
- * the others are opaque backgrounds. Missing images fall back to the
+ * footer corners. They are opaque backgrounds ('basic' is the simple frame,
+ * drawn in code by simpleFrameDraw.ts). Missing images fall back to the
  * procedural drawing.
  */
-const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['basic', 'forest', 'campus', 'retro', 'autumn'])
+const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['forest', 'campus', 'retro', 'autumn'])
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
 
@@ -155,6 +143,8 @@ export function drawCover(ctx: CanvasRenderingContext2D, img: Drawable, x: numbe
   const sh = h / s
   ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h)
 }
+
+const SIMPLE_DEPS: SimpleDeps = { load: toDrawable, cover: drawCover }
 
 /* --------------------------------------------------------------- utils -- */
 
@@ -459,16 +449,19 @@ async function background(L: Layout, decor: Decor, scale: number): Promise<BgEnt
   const ctx = canvas.getContext('2d')!
   ctx.scale(scale, scale)
   let sideInset = 0
+  if (decor.theme === 'basic') {
+    await drawSimpleBackground(ctx, L, decor, simpleStyle(decor.frameColor), SIMPLE_DEPS)
+    const entry = { key, canvas, sideInset }
+    bgCache.unshift(entry)
+    if (bgCache.length > 6) bgCache.pop()
+    return entry
+  }
   const bg = decor.bgImage ? await toDrawable(decor.bgImage) : null
   const art = bg ? null : frameArtSrc(L, decor.theme)
   const artImg = art ? await toDrawable(art.src) : null
   if (bg) {
     drawCover(ctx, bg, 0, 0, L.width, L.height)
   } else if (art && artImg) {
-    if (decor.theme === 'basic') {
-      ctx.fillStyle = decor.frameColor || '#ffffff'
-      ctx.fillRect(0, 0, L.width, L.height)
-    }
     drawCover(ctx, artImg, 0, 0, L.width, L.height)
     sideInset = art.inset
   } else if (decor.theme === 'forest' || decor.theme === 'autumn') {
@@ -677,7 +670,20 @@ export async function composeLayout(
   ctx.scale(scale, scale)
   ctx.imageSmoothingQuality = 'high'
 
-  const rects = cellRects(layout, eightShotMode)
+  const simple = decor.theme === 'basic'
+  let style: SimpleStyle | null = null
+  if (simple) {
+    // With a background photo, ink follows the photo's brightness under the header and footer bands.
+    let lum: number | undefined
+    if (decor.bgImage) {
+      const g = simpleGeometry(layout, eightShotMode)
+      const top = luminanceAt(ctx, 0, 0, layout.width * scale, g.cells[0].y * scale)
+      const bottom = luminanceAt(ctx, 0, g.cellsBottom * scale, layout.width * scale, (layout.height - g.cellsBottom) * scale)
+      lum = (top + bottom) / 2
+    }
+    style = simpleStyle(decor.frameColor, lum)
+  }
+  const rects = frameCellRects(layout, eightShotMode, decor.theme)
   const drawables = await Promise.all(
     rects.map((rect) => {
       const shot = shots[rect.shotIndex]
@@ -693,13 +699,32 @@ export async function composeLayout(
     if (img) {
       drawCover(ctx, img, rect.x, rect.y, rect.w, rect.h)
       applyColorFilter(ctx, rect.x * scale, rect.y * scale, rect.w * scale, rect.h * scale, decor.colorFilter)
+      if (simple) {
+        // round the corners: put the background back outside the rounded cell
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(rect.x, rect.y, rect.w, rect.h)
+        ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 5)
+        ctx.clip('evenodd')
+        ctx.drawImage(bg.canvas, 0, 0, layout.width, layout.height)
+        ctx.restore()
+      }
+    } else if (simple && style) {
+      ctx.fillStyle = style.cell
+      cellPath(ctx, rect.x, rect.y, rect.w, rect.h)
+      ctx.fill()
     } else {
       ctx.fillStyle = '#e8e8ec'
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
     }
   })
 
-  await drawFooter(ctx, layout, decor, scale, bg.sideInset, date)
+  if (simple && style) {
+    await ensureSimpleFonts()
+    await drawSimpleOverlay(ctx, layout, decor, style, date, eightShotMode, SIMPLE_DEPS)
+  } else {
+    await drawFooter(ctx, layout, decor, scale, bg.sideInset, date)
+  }
   if (stickers && decor.stickers?.length) await drawStickers(ctx, decor.stickers)
   const pen = penLayerCanvas(decor.pen, layout.width, layout.height, scale)
   if (pen) {

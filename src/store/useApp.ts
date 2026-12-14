@@ -134,7 +134,7 @@ export type AppStore = AppState & AppActions
 
 const initialDecor = (): Decor => ({
   theme: 'basic',
-  frameColor: '#ffffff',
+  frameColor: '#3e5442',
   bgImage: null,
   colorFilter: 'none',
   dateOn: true,
