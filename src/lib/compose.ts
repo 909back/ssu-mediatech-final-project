@@ -45,6 +45,7 @@ import { ensureSimpleFonts } from '@/lib/simpleFonts'
 import { applyColorFilter } from '@/lib/filters'
 import type { Decor, Shot, Sticker } from '@/store/useApp'
 import { asset } from '@/lib/utils'
+import { christmasArt } from '@/lib/framePresets'
 import { penLayerCanvas } from '@/lib/pen'
 
 /* ------------------------------------------------------------------ types -- */
@@ -83,17 +84,29 @@ const FRAME_ART_THEMES: ReadonlySet<string> = new Set(['forest', 'campus', 'retr
 /** Width (px) the footer corner art takes on each side, per canvas size. */
 const FRAME_ART_INSET: Record<string, number> = { '600x1800': 160, '1200x1800': 259 }
 
-function frameArtSrc(L: Layout, theme: string) {
+function frameArtSrc(L: Layout, theme: string, frameColor: string): { src: string; overlay?: string; inset: number } | null {
   const size = `${L.width}x${L.height}`
-  if (!FRAME_ART_THEMES.has(theme) || !(size in FRAME_ART_INSET)) return null
+  if (!(size in FRAME_ART_INSET)) return null
+  // 크리스마스 comes in two layers per color and layout: -bg goes under the photos, -ornaments
+  // (transparent) over them, so the garland hangs over the photo corners.
+  if (theme === 'christmas') {
+    const base = `/frames/christmas-${christmasArt(frameColor)}-${L.id}`
+    return { src: asset(`${base}-bg.webp`), overlay: asset(`${base}-ornaments.webp`), inset: FRAME_ART_INSET[size] }
+  }
+  if (!FRAME_ART_THEMES.has(theme)) return null
   return { src: asset(`/frames/${theme}-${size}.webp`), inset: FRAME_ART_INSET[size] }
 }
 
 const CHARACTER = asset('/brand/character.webp')
 const FACE = asset('/brand/face.webp')
-const WORDMARK = asset('/brand/wordmark.svg')
-const WORDMARK_RATIO = 687 / 195
 const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'
+/** The footer phrase: bold Pretendard, or 고운바탕 on the christmas card. */
+const PHRASE_FONT = {
+  sans: (size: number) => `700 ${size}px ${FONT}`,
+  card: (size: number) => `400 ${size}px "Gowun Batang", ${FONT}`,
+}
+type PhraseFont = (size: number) => string
+const phraseFont = (theme: Decor['theme']): PhraseFont => (theme === 'christmas' ? PHRASE_FONT.card : PHRASE_FONT.sans)
 
 /* -------------------------------------------------------------- images -- */
 
@@ -201,23 +214,6 @@ export function contrastInk(hex: string) {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   }
   return inkFor(0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255))
-}
-
-const tintCache = new Map<string, HTMLCanvasElement>()
-function tinted(img: HTMLImageElement, color: string, w: number, h: number) {
-  const key = `${img.src}|${color}|${Math.round(w)}x${Math.round(h)}`
-  let c = tintCache.get(key)
-  if (!c) {
-    c = newCanvas(w, h)
-    const ctx = c.getContext('2d')!
-    ctx.drawImage(img, 0, 0, c.width, c.height)
-    ctx.globalCompositeOperation = 'source-in'
-    ctx.fillStyle = color
-    ctx.fillRect(0, 0, c.width, c.height)
-    if (tintCache.size > 12) tintCache.clear()
-    tintCache.set(key, c)
-  }
-  return c
 }
 
 /* --------------------------------------------------------- backgrounds -- */
@@ -421,6 +417,8 @@ interface BgEntry {
   key: string
   canvas: HTMLCanvasElement
   sideInset: number
+  /** Ornament layer drawn over the photos (크리스마스). */
+  overlay?: HTMLCanvasElement
 }
 const bgCache: BgEntry[] = []
 
@@ -439,9 +437,9 @@ function srcKey(src: string | null | undefined) {
 }
 
 async function background(L: Layout, decor: Decor, scale: number): Promise<BgEntry> {
-  // frameColor shows only on 'basic' without a background photo; leaving it out
+  // frameColor shows only on 'basic' (and picks the art on 'christmas') without a background photo; leaving it out
   // of the other keys keeps their entries when the color picker moves.
-  const color = !decor.bgImage && decor.theme === 'basic' ? decor.frameColor : ''
+  const color = !decor.bgImage && (decor.theme === 'basic' || decor.theme === 'christmas') ? decor.frameColor : ''
   const key = [L.id, L.width, L.height, scale, decor.theme, color, srcKey(decor.bgImage)].join('|')
   const hit = bgCache.find((e) => e.key === key)
   if (hit) return hit
@@ -457,7 +455,7 @@ async function background(L: Layout, decor: Decor, scale: number): Promise<BgEnt
     return entry
   }
   const bg = decor.bgImage ? await toDrawable(decor.bgImage) : null
-  const art = bg ? null : frameArtSrc(L, decor.theme)
+  const art = bg ? null : frameArtSrc(L, decor.theme, decor.frameColor)
   const artImg = art ? await toDrawable(art.src) : null
   if (bg) {
     drawCover(ctx, bg, 0, 0, L.width, L.height)
@@ -475,7 +473,13 @@ async function background(L: Layout, decor: Decor, scale: number): Promise<BgEnt
     ctx.fillRect(0, 0, L.width, L.height)
   }
   if (!bg && !artImg) sideInset = await footerSideArt(ctx, L, decor.theme === 'autumn' ? 'forest' : decor.theme)
-  const entry = { key, canvas, sideInset }
+  let overlay: HTMLCanvasElement | undefined
+  const overlayImg = artImg && art?.overlay ? await toDrawable(art.overlay) : null
+  if (overlayImg) {
+    overlay = newCanvas(L.width * scale, L.height * scale)
+    overlay.getContext('2d')!.drawImage(overlayImg, 0, 0, overlay.width, overlay.height)
+  }
+  const entry = { key, canvas, sideInset, overlay }
   bgCache.unshift(entry)
   if (bgCache.length > 6) bgCache.pop()
   return entry
@@ -537,8 +541,8 @@ function fitFooterText(
   text: string,
   maxW: number,
   f: number,
+  font: PhraseFont,
 ): { size: number; lines: string[] } {
-  const font = (size: number) => `700 ${size}px ${FONT}`
   // Integer steps: subtracting 2 * f each time drifts and can skip the last size.
   for (let s = 38; s >= 28; s -= 2) {
     ctx.font = font(s * f)
@@ -581,12 +585,15 @@ async function drawFooter(
 
   const text = decor.text?.trim()
   if (text) {
-    const { size, lines } = fitFooterText(ctx, text, maxW, f)
+    const font = phraseFont(decor.theme)
+    // Canvas text does not wait for @font-face; a failed load falls back to Pretendard.
+    await globalThis.document?.fonts?.load(font(38 * f), text).catch(() => [])
+    const { size, lines } = fitFooterText(ctx, text, maxW, f, font)
     const lineH = size * 1.2
     items.push({
       h: lineH * lines.length,
       draw: (y) => {
-        ctx.font = `700 ${size}px ${FONT}`
+        ctx.font = font(size)
         lines.forEach((t, i) => {
           const ly = y + i * lineH
           const w = ctx.measureText(t).width
@@ -609,23 +616,8 @@ async function drawFooter(
       },
     })
   }
-  const wmH = 38 * f
-  const wmW = wmH * WORDMARK_RATIO
-  items.push({
-    h: wmH,
-    draw: async (y) => {
-      const img = await toDrawable(WORDMARK)
-      if (!(img instanceof HTMLImageElement)) return
-      const x = L.width / 2 - wmW / 2
-      const ink = inkFor(sample(x, y, wmW, wmH))
-      // keep the brand brown on light backgrounds, white on dark ones
-      if (ink === '#ffffff') ctx.drawImage(tinted(img, '#ffffff', wmW * scale, wmH * scale), x, y, wmW, wmH)
-      else ctx.drawImage(img, x, y, wmW, wmH)
-    },
-  })
-
   const gap = 12 * f
-  const total = items.reduce((s, it) => s + it.h, 0) + gap * (items.length - 1)
+  const total = items.reduce((s, it) => s + it.h, 0) + gap * Math.max(0, items.length - 1)
   let y = L.height - L.footer + (L.footer - total) / 2
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -718,6 +710,8 @@ export async function composeLayout(
       ctx.fillRect(rect.x, rect.y, rect.w, rect.h)
     }
   })
+
+  if (bg.overlay) ctx.drawImage(bg.overlay, 0, 0, layout.width, layout.height)
 
   if (simple && style) {
     await ensureSimpleFonts()

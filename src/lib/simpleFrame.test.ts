@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellAspect, cellRects, getLayout, type LayoutId, type Rect } from '@/lib/layouts'
-import { FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
+import { CHRISTMAS_COLORS, christmasArt, FRAME_COLORS, THEME_CARDS } from '@/lib/framePresets'
 import { useApp } from '@/store/useApp'
 import { makeSticker } from '@/screens/decorate/stickers'
 import { fitFooterText, frameCellRects, simpleGeometry, simpleStyle } from '@/lib/simpleFrame'
@@ -112,9 +112,16 @@ it('palette matches the approved eight', () =>
 describe('frame tab presets', () => {
   it('theme cards: two simple presets first, then the three illustrated themes', () =>
     expect(THEME_CARDS.map((c) => [c.label, c.theme, c.frameColor])).toEqual([
-      ['숲 초록', 'basic', '#3e5442'], ['크림', 'basic', '#f6efe4'],
+      ['기본 찰칵', 'basic', '#3e5442'], ['기본 브이', 'basic', '#f6efe4'],
       ['도토리 숲', 'forest', undefined], ['숭실대 캠퍼스', 'campus', undefined], ['가을 낙엽', 'autumn', undefined],
+      ['크리스마스', 'christmas', '#1f4a33'],
     ]))
+  it('christmas comes in red, green and snow, each with its own art', () =>
+    expect(CHRISTMAS_COLORS.map((c) => [c.label, c.value, christmasArt(c.value)])).toEqual([
+      ['빨강', '#b3262e', 'red'], ['초록', '#1f4a33', 'green'], ['눈', '#f6ecd9', 'snow'],
+    ]))
+  it('an unknown or upper-case christmas color still picks an art', () =>
+    expect([christmasArt('#B3262E'), christmasArt('#3e5442')]).toEqual(['red', 'green']))
   it('new sessions start on forest green', () =>
     expect(useApp.getState().decor).toMatchObject({ theme: 'basic', frameColor: '#3e5442' }))
   it('a new sticker starts at the vertical middle of the simple frame cells', () => {
