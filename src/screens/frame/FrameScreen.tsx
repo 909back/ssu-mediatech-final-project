@@ -134,7 +134,7 @@ export default function FrameScreen() {
   return (
     <section className="grid gap-6 px-4 pb-6 lg:h-full lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-10 lg:px-8 lg:pb-8">
       {/* Hero: the chosen frame, big, filled with sample photos. */}
-      <div className="relative grid h-[480px] min-w-0 place-items-center overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-full">
+      <div className="relative grid h-[min(480px,42svh)] min-w-0 place-items-center overflow-hidden rounded-(--radius-card) bg-paper-2 lg:h-full">
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.div
             key={current.key}
@@ -192,7 +192,8 @@ export default function FrameScreen() {
           })}
         </div>
 
-        <div className="mt-8 flex shrink-0 items-center justify-between gap-3 lg:mt-6">
+        {/* Pinned to the bottom edge on phones, so 다음 never hides under the options. */}
+        <div className="sticky bottom-0 z-30 -mx-4 mt-4 flex shrink-0 items-center justify-between gap-3 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:mt-6 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
           <Button variant="ghost" size="action" onClick={() => goTo('start')}>
             <ArrowLeft />
             뒤로

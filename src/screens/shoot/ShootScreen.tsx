@@ -356,7 +356,9 @@ export default function ShootScreen() {
         })
       } else {
         toast.warning('손 제스처를 불러오지 못했어요', {
-          description: '촬영 버튼이나 스페이스 바로 찍어 주세요.',
+          description: window.matchMedia('(pointer: coarse)').matches
+            ? '촬영 버튼을 눌러 찍어 주세요.'
+            : '촬영 버튼이나 스페이스 바로 찍어 주세요.',
         })
       }
     },
@@ -571,8 +573,9 @@ export default function ShootScreen() {
       </aside>
       </div>
 
-      {/* Bottom action bar: same place on every screen; pinned to the bottom edge on small screens. */}
-      <div className="sticky bottom-0 z-30 -mx-4 flex shrink-0 items-center justify-between gap-3 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      {/* Bottom action bar: same place on every screen; pinned to the bottom edge on small screens.
+          Phones: 뒤로 and the timer on one row, the shutter full width under them. */}
+      <div className="sticky bottom-0 z-30 -mx-4 flex shrink-0 flex-wrap items-center justify-between gap-3 gap-y-2 bg-background/95 lg:flex-nowrap px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <Button variant="ghost" size="action" onClick={onBack}>
           <ArrowLeft />
           뒤로
@@ -583,7 +586,7 @@ export default function ShootScreen() {
               <ArrowRight />
             </Button>
           ) : (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 max-lg:contents">
             <div className="flex items-center gap-1.5 text-ink-2" onPointerUp={blurAfterPointer}>
               <Timer className="size-4 shrink-0" aria-hidden />
               <ToggleGroup
@@ -611,6 +614,7 @@ export default function ShootScreen() {
               size="action"
               disabled={!canShoot}
               onClick={() => runSession()}
+              className="max-lg:order-last max-lg:w-full"
             >
               {shooting ? <LoaderCircle className="animate-spin" /> : <Camera />}
               {shooting ? '찍는 중' : '촬영 시작'}

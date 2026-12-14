@@ -129,6 +129,23 @@
   }
 }
 
+/* Phones and small tablets held by touch: every shadcn control is at least one finger wide.
+   Desktop (fine pointer, or lg and up) keeps its own sizes. */
+@media (pointer: coarse) and (width < 64rem) {
+  [data-slot="button"],
+  [data-slot="toggle-group-item"],
+  [data-slot="tabs-trigger"] {
+    min-height: var(--tap-min);
+  }
+  [data-slot="button"],
+  [data-slot="toggle-group-item"] {
+    min-width: var(--tap-min);
+  }
+  [data-slot="tabs-list"] {
+    height: auto;
+  }
+}
+
 /* Motion rule: animate transform/opacity only. Honour reduced motion globally;
    JS animations must also check prefersReducedMotion() from @/lib/motion. */
 @media (prefers-reduced-motion: reduce) {
