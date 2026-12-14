@@ -1,0 +1,53 @@
+<!doctype html>
+<!--
+  Renders the link preview (public/og-image.png, docs/social-preview.png) with the
+  real compose code: the left half of the current og-image.png stays as it is, the
+  right half gets three 1x4 strips with the sample squirrel photos.
+  Opened by scripts/render-og-image.sh through the Vite dev server.
+-->
+<meta charset="utf-8" />
+<body style="margin: 0">
+<canvas id="og" width="1280" height="640"></canvas>
+<script type="module">
+  // Footer and date faces; compose waits for them.
+  import '/src/styles/fonts.css'
+  import { composeLayout, loadImage } from '/src/lib/compose.ts'
+  import { getLayout } from '/src/lib/layouts.ts'
+
+  const photos = ['wink', 'cheeks', 'vsign', 'hug'].map((n) => `/brand/sample-${n}.webp`)
+  const strips = [
+    { theme: 'basic', frameColor: '#3e5442', text: '도토리네 사진관', at: [792, 52, -6] },
+    { theme: 'christmas', frameColor: '#b3262e', text: '메리 크리스마스', at: [962, 36, 0] },
+    { theme: 'autumn', frameColor: '#3e5442', text: '가을 산책', at: [1132, 52, 6] },
+  ]
+  const H = 568
+  const canvases = []
+  for (const [i, s] of strips.entries()) {
+    const shots = Array.from({ length: 4 }, (_, k) => ({ image: photos[(k + i) % 4], clip: [] }))
+    const decor = {
+      theme: s.theme, frameColor: s.frameColor, bgImage: null, colorFilter: 'none',
+      dateOn: true, text: s.text, stickers: [], pen: [],
+    }
+    canvases.push(await composeLayout(shots, getLayout('1x4'), decor, { scale: 0.5, date: new Date(2026, 11, 24) }))
+  }
+
+  const ctx = document.getElementById('og').getContext('2d')
+  ctx.drawImage(await loadImage('/og-image.png'), 0, 0)
+  ctx.fillStyle = '#f3efe8'
+  ctx.fillRect(640, 0, 640, 640)
+  // Outer strips first so the middle one sits on top.
+  for (const i of [0, 2, 1]) {
+    const c = canvases[i]
+    const [cx, cy, deg] = strips[i].at
+    const w = (c.width * H) / c.height
+    ctx.save()
+    ctx.translate(cx, cy + H / 2)
+    ctx.rotate((deg * Math.PI) / 180)
+    ctx.shadowColor = 'rgba(60,40,20,.25)'
+    ctx.shadowBlur = 24
+    ctx.shadowOffsetY = 8
+    ctx.drawImage(c, -w / 2, -H / 2, w, H)
+    ctx.restore()
+  }
+  document.body.dataset.done = '1'
+</script>
