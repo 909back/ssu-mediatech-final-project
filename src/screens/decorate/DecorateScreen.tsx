@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { ComposeShot } from '@/lib/compose'
+import { preloadSegmenter } from '@/lib/cutout'
 import { PEN_SIZE } from '@/lib/pen'
 import { selectLayout, useApp, type PenStroke, type Sticker } from '@/store/useApp'
 import DecoratePreview from './DecoratePreview'
@@ -112,6 +113,13 @@ export default function DecorateScreen() {
     },
     [selectedId, updateSticker],
   )
+
+  // Start the cutout model download as soon as Decorate opens (88 MB on WebGPU,
+  // 44 MB on wasm), so it is cached before someone uploads a sticker image.
+  useEffect(() => {
+    const id = window.setTimeout(() => preloadSegmenter(), 1500)
+    return () => window.clearTimeout(id)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
