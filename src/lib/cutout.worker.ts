@@ -14,7 +14,13 @@
  * Model license: bria-rmbg-1.4, non-commercial use only
  * (https://huggingface.co/briaai/RMBG-1.4). Commercial use needs a deal with BRIA.
  */
-import { AutoModel, AutoProcessor, RawImage } from '@huggingface/transformers'
+import { AutoModel, AutoProcessor, RawImage, env } from '@huggingface/transformers'
+
+// Hugging Face answers 404 with no CORS header when the Referer is a
+// *.workers.dev address, so the browser reports a CORS error and the model
+// never loads on our Cloudflare deploy. Send model requests without a Referer.
+const baseFetch = env.fetch
+env.fetch = (input: string | URL, init?: RequestInit) => baseFetch(input, { ...init, referrerPolicy: 'no-referrer' })
 
 const MODEL = 'briaai/RMBG-1.4'
 
